@@ -33,11 +33,22 @@ pushed live to the page using Server-Sent Events.
 1. `npm install`, then `npm run compile`.
 2. Press <kbd>F5</kbd> in this folder to open an Extension Development Host, or build a `.vsix` with `npm run package` and
    install it with **Extensions: Install from VSIX…**.
-3. Run **Remote Control: Start Server** from the Command Palette. Pick one of the listed URLs to copy it.
-4. Open that URL on your other device. It must be on the same network, or see *Access from outside your network*.
-   The URL contains the access token after `#token=`. The page stores the token and removes it from the address bar.
+3. Open the **Remote Control** view in the Activity Bar (the phone icon) and click **Start Server**.
+4. Click **Show QR code** and scan it with your phone, or copy the URL. The device must be on the same network, or see
+   *Access from outside your network*. The URL contains the access token after `#token=`. The page stores the token
+   and removes it from the address bar.
 
-The status bar shows the server state and the number of connected clients. Click it to show the URLs again.
+The status bar shows the server state and the number of connected clients. Click it to open the Remote Control view.
+
+## The Remote Control view
+
+The view in the Activity Bar shows:
+
+- Whether the server runs, whether this window hosts it, and how many devices are connected. Start and stop it here.
+- The addresses of this machine, with a QR code, **Copy URL** and **Open in Browser**. The QR code stays hidden until
+  you click **Show QR code**, because it contains the token (useful when you share your screen).
+- The VS Code windows that are available through the server.
+- **Start with VS Code** (the `remoteControl.autoStart` setting), **Regenerate token**, **Settings** and **Show log**.
 
 ## Several VS Code windows
 
@@ -146,7 +157,9 @@ curl -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
 - `src/debug.ts`: debug session tracking (a debug adapter tracker) and DAP requests.
 - `src/scm.ts`: wrapper around the built-in Git extension API, and diffs with the `git` CLI.
 - `src/gitTypes.ts`: the subset of the Git extension API types that the extension uses.
-- `media/index.html`: the web UI (one file, no build step).
+- `src/panel.ts`, `media/panel.js`, `media/panel.css`: the Remote Control view in the Activity Bar.
+- `media/index.html`: the web UI for other devices (one file, no build step).
+- `media/vendor/qrcode.js`: [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 2.0.4 by Kazuhiko Arase, MIT license.
 
 ## Limitations
 

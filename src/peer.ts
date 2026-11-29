@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { OutputLine } from './debug';
+import type { HubStatus } from './hub';
 import { LocalWindow, obj, str } from './local';
 import { APP_ID, HttpServer, requestJson } from './server';
 
@@ -13,6 +14,8 @@ export interface PeerHooks {
   onLost(): void;
   /** The hub asked this window to stop (the server was stopped). */
   onStopRequested(): void;
+  /** The hub reported a new client or window count. */
+  onStatus(): void;
 }
 
 /**
@@ -32,6 +35,8 @@ export class Peer {
   private pendingOutput: OutputLine[] = [];
   private failures = 0;
   private stopped = false;
+  /** Latest clients and windows reported by the hub. */
+  hubStatus?: HubStatus;
 
   constructor(
     private readonly local: LocalWindow,
@@ -142,8 +147,13 @@ export class Peer {
     try {
       const res = (await requestJson(this.hubHost, this.hubPort, '/api/peer/update', this.getToken(), body)) as {
         needFull?: boolean;
+        status?: HubStatus;
       } | null;
       this.failures = 0;
+      if (res?.status && JSON.stringify(res.status) !== JSON.stringify(this.hubStatus)) {
+        this.hubStatus = res.status;
+        this.hooks.onStatus();
+      }
       if (res?.needFull) {
         this.needFull = true;
         this.pushAgain = true;

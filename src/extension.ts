@@ -4,6 +4,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { Hub } from './hub';
 import { LocalWindow } from './local';
+import { PanelMessage, PanelProvider, PanelState } from './panel';
 import { Peer } from './peer';
 import { APP_ID, errorMessage, requestJson } from './server';
 
@@ -53,6 +54,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   let wantRunning = settings().autoStart;
   /** Set when a port problem was already reported, so the probe loop does not repeat it. */
   let reportedPortConflict = false;
+  /** Last start problem, shown in the panel until the server runs. */
+  let lastError: string | undefined;
+
+  const panel = new PanelProvider(context.extensionUri, panelState, (message) => void onPanelMessage(message));
+  context.subscriptions.push(vscode.window.registerWebviewViewProvider(PanelProvider.viewId, panel));
 
   // Role changes run one at a time.
   let queue: Promise<unknown> = Promise.resolve();
@@ -66,22 +72,84 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   };
 
   function updateStatus(): void {
+    panel.refresh();
     const { port } = settings();
+    status.command = `${PanelProvider.viewId}.focus`;
     if (role === 'hub' && hub) {
       const clients = hub.clientCount;
       const windows = hub.windowCount;
       status.text = `$(broadcast) Remote :${port}${clients ? ` (${clients})` : ''}`;
-      status.tooltip = `Remote Control server runs in this window: ${clients} client(s), ${windows} VS Code window(s). Click for the connection URL.`;
-      status.command = 'remoteControl.showUrl';
+      status.tooltip = `Remote Control server runs in this window: ${clients} client(s), ${windows} VS Code window(s).`;
     } else if (role === 'peer') {
       status.text = '$(broadcast) Remote';
-      status.tooltip = `This window is available through the Remote Control server on port ${port}, which runs in another VS Code window. Click for the connection URL.`;
-      status.command = 'remoteControl.showUrl';
+      status.tooltip = `This window is available through the Remote Control server on port ${port}, which runs in another VS Code window.`;
     } else {
       status.text = '$(circle-slash) Remote';
-      status.tooltip = 'Remote Control is stopped. Click to start.';
-      status.command = 'remoteControl.start';
+      status.tooltip = 'Remote Control is stopped.';
     }
+  }
+
+  function panelState(): PanelState {
+    const { port, autoStart } = settings();
+    const windows = hub ? hub.status().windows : peer?.hubStatus?.windows ?? [];
+    return {
+      role,
+      port,
+      urls: connectionUrls().map((url) => ({ label: url.replace(/^http:\/\/|#token=.*$/g, ''), url })),
+      clients: hub ? hub.clientCount : peer?.hubStatus?.clients,
+      windows: windows.map((w) => ({ name: w.name, self: w.id === local.id })),
+      error: role === 'off' ? lastError : undefined,
+      autoStart,
+    };
+  }
+
+  async function onPanelMessage(message: PanelMessage): Promise<void> {
+    switch (message.type) {
+      case 'start':
+        await start();
+        break;
+      case 'stop':
+        await run(stopAll);
+        break;
+      case 'copy':
+        await vscode.env.clipboard.writeText(message.url);
+        void vscode.window.showInformationMessage('Remote Control URL copied. It contains the access token: keep it private.');
+        break;
+      case 'open':
+        await vscode.env.openExternal(vscode.Uri.parse(message.url, true));
+        break;
+      case 'regenerate': {
+        const choice = await vscode.window.showWarningMessage(
+          'Regenerate the access token? Connected devices are disconnected and need the new URL or QR code.',
+          { modal: true },
+          'Regenerate',
+        );
+        if (choice === 'Regenerate') {
+          await regenerateToken();
+        }
+        break;
+      }
+      case 'settings':
+        await vscode.commands.executeCommand('workbench.action.openSettings', 'remoteControl.');
+        break;
+      case 'log':
+        log.show();
+        break;
+      case 'autoStart':
+        await vscode.workspace
+          .getConfiguration('remoteControl')
+          .update('autoStart', message.value, vscode.ConfigurationTarget.Global);
+        break;
+    }
+  }
+
+  async function regenerateToken(): Promise<void> {
+    // Every window picks up the new token through the secret storage change event.
+    token = newToken();
+    await context.secrets.store(TOKEN_KEY, token);
+    hub?.dropClients();
+    log.info('Access token regenerated; connected clients were disconnected');
+    updateStatus();
   }
 
   async function probe(): Promise<'hub' | 'none' | 'other'> {
@@ -122,12 +190,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
   function reportPortConflict(): void {
     wantRunning = false;
+    lastError = `Port ${settings().port} is used by another program. Change the remoteControl.port setting.`;
     if (!reportedPortConflict) {
       reportedPortConflict = true;
-      void vscode.window.showErrorMessage(
-        `Remote Control: port ${settings().port} is used by another program. Change remoteControl.port.`,
-      );
+      void vscode.window.showErrorMessage(`Remote Control: ${lastError}`);
     }
+    updateStatus();
   }
 
   async function becomeHub(): Promise<void> {
@@ -146,12 +214,15 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         return;
       }
       wantRunning = false;
-      void vscode.window.showErrorMessage(`Remote Control: could not start. ${errorMessage(err)}`);
+      lastError = `Could not start: ${errorMessage(err)}`;
+      void vscode.window.showErrorMessage(`Remote Control: ${lastError}`);
+      updateStatus();
       return;
     }
     hub = candidate;
     role = 'hub';
     reportedPortConflict = false;
+    lastError = undefined;
     log.info(`Server running on ${host}:${port}`);
     updateStatus();
   }
@@ -161,6 +232,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     const candidate: Peer = new Peer(local, getToken, hubHost(host), port, {
       onLost: () => void run(() => peerLost(candidate)),
       onStopRequested: () => void run(() => peerStopped(candidate)),
+      onStatus: updateStatus,
     });
     try {
       await candidate.start();
@@ -171,6 +243,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     }
     peer = candidate;
     role = 'peer';
+    lastError = undefined;
     log.info(`Joined the server on port ${port} that runs in another VS Code window`);
     updateStatus();
   }
@@ -302,11 +375,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     vscode.commands.registerCommand('remoteControl.stop', () => run(stopAll)),
     vscode.commands.registerCommand('remoteControl.showUrl', showUrl),
     vscode.commands.registerCommand('remoteControl.regenerateToken', async () => {
-      // Every window picks up the new token through the secret storage change event.
-      token = newToken();
-      await context.secrets.store(TOKEN_KEY, token);
-      hub?.dropClients();
-      log.info('Access token regenerated; connected clients were disconnected');
+      await regenerateToken();
       if (role !== 'off') {
         await showUrl();
       }
@@ -319,9 +388,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       if (stored && stored !== token) {
         token = stored;
         hub?.dropClients();
+        updateStatus();
       }
     }),
     vscode.workspace.onDidChangeConfiguration((e) => {
+      if (e.affectsConfiguration('remoteControl')) {
+        updateStatus();
+      }
       if (e.affectsConfiguration('remoteControl.host') || e.affectsConfiguration('remoteControl.port')) {
         void run(async () => {
           const wasRunning = wantRunning || role === 'hub';

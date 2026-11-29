@@ -18,6 +18,24 @@
     "onStartupFinished"
   ],
   "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "remoteControl",
+          "title": "Remote Control",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "remoteControl": [
+        {
+          "type": "webview",
+          "id": "remoteControl.panel",
+          "name": "Remote Control"
+        }
+      ]
+    },
     "commands": [
       {
         "command": "remoteControl.start",

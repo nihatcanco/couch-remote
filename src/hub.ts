@@ -20,6 +20,11 @@ interface PeerEntry {
   output: OutputLine[];
 }
 
+export interface HubStatus {
+  clients: number;
+  windows: { id: string; name: string }[];
+}
+
 export interface HubHooks {
   onClientsChanged(): void;
   onWindowsChanged(): void;
@@ -78,6 +83,16 @@ export class Hub {
 
   get windowCount(): number {
     return this.peers.size + 1;
+  }
+
+  /** What the panels of all windows show: connected clients and windows. */
+  status(): HubStatus {
+    const windows = [
+      { id: this.local.id, name: this.local.info().name },
+      ...[...this.peers.values()].map((p) => ({ id: p.id, name: p.info.name })),
+    ];
+    windows.sort((a, b) => a.name.localeCompare(b.name));
+    return { clients: this.server.clientCount, windows };
   }
 
   async start(host: string, port: number): Promise<void> {
@@ -191,7 +206,7 @@ export class Hub {
     if (changed) {
       this.scheduleState();
     }
-    return { ok: true };
+    return { ok: true, status: this.status() };
   }
 
   private peerLeave(body: Record<string, unknown>) {

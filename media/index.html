@@ -146,10 +146,14 @@ const outputs = new Map();
 const allFrames = new Set();
 
 // ---------- auth & transport ----------
+function safeDecode(s) {
+  try { return decodeURIComponent(s); } catch { return s; }
+}
 function initToken() {
-  const m = location.hash.match(/token=([^&]+)/);
+  // The hash may arrive percent-encoded (for example when opened through VS Code).
+  const m = safeDecode(location.hash).match(/token=([^&]+)/);
   if (m) {
-    token = decodeURIComponent(m[1]);
+    token = m[1];
     localStorage.setItem('rc-token', token);
     history.replaceState(null, '', location.pathname);
   } else {
@@ -573,7 +577,7 @@ $('#evalForm').onsubmit = async (e) => {
 };
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
 
-const hashTab = location.hash.match(/tab=(debug|scm)/);
+const hashTab = safeDecode(location.hash).match(/tab=(debug|scm)/);
 initToken();
 switchTab(hashTab ? hashTab[1] : localStorage.getItem('rc-tab') || 'debug');
 connect();
