@@ -1,0 +1,75 @@
+{
+  "name": "remote-control",
+  "displayName": "Remote Control",
+  "description": "Control Run & Debug and Source Control from a phone or another device through a small web UI.",
+  "version": "0.1.0",
+  "publisher": "local",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Debuggers",
+    "SCM Providers",
+    "Other"
+  ],
+  "main": "./out/extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "remoteControl.start",
+        "title": "Start Server",
+        "category": "Remote Control"
+      },
+      {
+        "command": "remoteControl.stop",
+        "title": "Stop Server",
+        "category": "Remote Control"
+      },
+      {
+        "command": "remoteControl.showUrl",
+        "title": "Show Connection URL",
+        "category": "Remote Control"
+      },
+      {
+        "command": "remoteControl.regenerateToken",
+        "title": "Regenerate Access Token",
+        "category": "Remote Control"
+      }
+    ],
+    "configuration": {
+      "title": "Remote Control",
+      "properties": {
+        "remoteControl.host": {
+          "type": "string",
+          "default": "0.0.0.0",
+          "description": "Address the server binds to. Use 0.0.0.0 to allow other devices on your network, or 127.0.0.1 to allow only this machine (for example behind an SSH tunnel)."
+        },
+        "remoteControl.port": {
+          "type": "number",
+          "default": 7878,
+          "description": "Port the server listens on."
+        },
+        "remoteControl.autoStart": {
+          "type": "boolean",
+          "default": false,
+          "description": "Start the server automatically when VS Code starts."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p .",
+    "watch": "tsc -watch -p .",
+    "vscode:prepublish": "npm run compile",
+    "package": "npx --yes @vscode/vsce package --allow-missing-repository"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "~1.90.0",
+    "typescript": "^5.6.0"
+  }
+}
