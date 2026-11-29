@@ -2,18 +2,36 @@ import * as crypto from 'crypto';
 import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { DebugController, OutputLine } from './debug';
-import { DiffGroup, ScmController } from './scm';
-import { RemoteServer, errorMessage } from './server';
+import { Hub } from './hub';
+import { LocalWindow } from './local';
+import { Peer } from './peer';
+import { APP_ID, errorMessage, requestJson } from './server';
 
 const TOKEN_KEY = 'remoteControl.token';
+/** How often a window without a role checks for a hub to join. */
+const PROBE_INTERVAL_MS = 3000;
+
+type Role = 'off' | 'hub' | 'peer';
+
+function settings() {
+  const config = vscode.workspace.getConfiguration('remoteControl');
+  return {
+    host: config.get<string>('host', '0.0.0.0'),
+    port: config.get<number>('port', 7878),
+    autoStart: config.get<boolean>('autoStart', false),
+    joinRunningServer: config.get<boolean>('joinRunningServer', true),
+  };
+}
+
+/** Address other windows on this machine use to reach the hub. */
+function hubHost(host: string): string {
+  return host === '0.0.0.0' || host === '::' || host === '' ? '127.0.0.1' : host;
+}
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
   const log = vscode.window.createOutputChannel('Remote Control', { log: true });
-  const debug = new DebugController();
-  const scm = new ScmController();
-  context.subscriptions.push(log, debug, scm);
-  void scm.init();
+  const local = new LocalWindow(log);
+  context.subscriptions.push(log, local);
 
   // A fixed token from the environment (for scripted or headless use) takes precedence over the stored one.
   const envToken = process.env.VSCODE_REMOTE_CONTROL_TOKEN?.trim();
@@ -22,100 +40,42 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     token = newToken();
     await context.secrets.store(TOKEN_KEY, token);
   }
-
-  const settings = () => {
-    const config = vscode.workspace.getConfiguration('remoteControl');
-    return {
-      host: config.get<string>('host', '0.0.0.0'),
-      port: config.get<number>('port', 7878),
-      autoStart: config.get<boolean>('autoStart', false),
-    };
-  };
-
-  const str = (v: unknown) => (typeof v === 'string' ? v : '');
-  const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
-  const handlers: Record<string, (p: Record<string, unknown>) => unknown> = {
-    'debug.start': (p) => debug.start(str(p.folder) || undefined, str(p.name), p.noDebug === true),
-    'debug.action': (p) => debug.action(str(p.sessionId), str(p.action)),
-    'debug.evaluate': (p) =>
-      debug.evaluate(str(p.sessionId), str(p.expression), typeof p.frameId === 'number' ? p.frameId : undefined),
-    'debug.scopes': (p) => debug.scopes(str(p.sessionId), Number(p.frameId)),
-    'debug.variables': (p) => debug.variables(str(p.sessionId), Number(p.ref)),
-    'debug.clearEnded': () => debug.clearEnded(),
-    'scm.stage': (p) => scm.stage(str(p.root), strings(p.paths)),
-    'scm.unstage': (p) => scm.unstage(str(p.root), strings(p.paths)),
-    'scm.discard': (p) => scm.discard(str(p.root), strings(p.paths)),
-    'scm.commit': (p) => scm.commit(str(p.root), str(p.message), p.stageAll === true),
-    'scm.setMessage': (p) => scm.setMessage(str(p.root), str(p.message)),
-    'scm.fetch': (p) => scm.fetch(str(p.root)),
-    'scm.pull': (p) => scm.pull(str(p.root)),
-    'scm.push': (p) => scm.push(str(p.root)),
-    'scm.branches': (p) => scm.branches(str(p.root)),
-    'scm.checkout': (p) => scm.checkout(str(p.root), str(p.ref)),
-    'scm.createBranch': (p) => scm.createBranch(str(p.root), str(p.name)),
-    'scm.diff': (p) => scm.diff(str(p.root), str(p.path), str(p.group) as DiffGroup),
-  };
+  const getToken = () => token!;
 
   const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, -100);
   context.subscriptions.push(status);
   status.show();
 
-  const server = new RemoteServer({
-    mediaDir: path.join(context.extensionPath, 'media'),
-    getToken: () => token!,
-    snapshot: () => ({ debug: debug.snapshot(), scm: scm.snapshot() }),
-    onConnect: (send) => send('output-backlog', debug.outputBacklog()),
-    onClientsChanged: () => updateStatus(),
-    rpc: async (method, params, remote) => {
-      const handler = handlers[method];
-      if (!handler) {
-        throw new Error(`Unknown method: ${method}`);
-      }
-      if (!method.endsWith('.diff') && !method.endsWith('.scopes') && !method.endsWith('.variables')) {
-        log.info(`${remote} ${method}`);
-      }
-      try {
-        return await handler(params);
-      } catch (err) {
-        log.warn(`${remote} ${method} failed: ${errorMessage(err)}`);
-        throw err;
-      }
-    },
-  });
+  let role: Role = 'off';
+  let hub: Hub | undefined;
+  let peer: Peer | undefined;
+  /** This window makes sure a server runs (it started it, or autoStart is on, or it took over). */
+  let wantRunning = settings().autoStart;
+  /** Set when a port problem was already reported, so the probe loop does not repeat it. */
+  let reportedPortConflict = false;
 
-  // Coalesce bursts of state changes into one push.
-  let stateTimer: NodeJS.Timeout | undefined;
-  const scheduleState = () => {
-    if (!stateTimer) {
-      stateTimer = setTimeout(() => {
-        stateTimer = undefined;
-        server.broadcast('state', { debug: debug.snapshot(), scm: scm.snapshot() });
-      }, 150);
-    }
+  // Role changes run one at a time.
+  let queue: Promise<unknown> = Promise.resolve();
+  const run = <T>(fn: () => Promise<T>): Promise<T | undefined> => {
+    const next = queue.then(fn).catch((err) => {
+      log.error(errorMessage(err));
+      return undefined;
+    });
+    queue = next;
+    return next;
   };
-  let pendingOutput: OutputLine[] = [];
-  let outputTimer: NodeJS.Timeout | undefined;
-  context.subscriptions.push(
-    debug.onDidChange(scheduleState),
-    scm.onDidChange(scheduleState),
-    debug.onOutput((line) => {
-      pendingOutput.push(line);
-      if (!outputTimer) {
-        outputTimer = setTimeout(() => {
-          outputTimer = undefined;
-          server.broadcast('output', pendingOutput);
-          pendingOutput = [];
-        }, 100);
-      }
-    }),
-    { dispose: () => void server.close() },
-  );
 
   function updateStatus(): void {
-    if (server.running) {
-      const clients = server.clientCount;
-      status.text = `$(broadcast) Remote :${settings().port}${clients ? ` (${clients})` : ''}`;
-      status.tooltip = `Remote Control running, ${clients} client(s) connected. Click for connection URL.`;
+    const { port } = settings();
+    if (role === 'hub' && hub) {
+      const clients = hub.clientCount;
+      const windows = hub.windowCount;
+      status.text = `$(broadcast) Remote :${port}${clients ? ` (${clients})` : ''}`;
+      status.tooltip = `Remote Control server runs in this window: ${clients} client(s), ${windows} VS Code window(s). Click for the connection URL.`;
+      status.command = 'remoteControl.showUrl';
+    } else if (role === 'peer') {
+      status.text = '$(broadcast) Remote';
+      status.tooltip = `This window is available through the Remote Control server on port ${port}, which runs in another VS Code window. Click for the connection URL.`;
       status.command = 'remoteControl.showUrl';
     } else {
       status.text = '$(circle-slash) Remote';
@@ -124,31 +84,151 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     }
   }
 
-  async function start(): Promise<boolean> {
-    if (server.running) {
-      return true;
-    }
+  async function probe(): Promise<'hub' | 'none' | 'other'> {
     const { host, port } = settings();
     try {
-      await server.listen(host, port);
-      log.info(`Listening on ${host}:${port}`);
-      updateStatus();
-      return true;
+      const hello = (await requestJson(hubHost(host), port, '/api/hello', '', undefined, 1500)) as {
+        app?: string;
+        role?: string;
+      } | null;
+      return hello?.app === APP_ID && hello.role === 'hub' ? 'hub' : 'other';
     } catch (err) {
-      const code = (err as NodeJS.ErrnoException).code;
-      const detail =
-        code === 'EADDRINUSE'
-          ? `Port ${port} is in use (another VS Code window may already run Remote Control). Change remoteControl.port.`
-          : errorMessage(err);
-      void vscode.window.showErrorMessage(`Remote Control: could not start. ${detail}`);
-      updateStatus();
-      return false;
+      return (err as NodeJS.ErrnoException).code === 'ECONNREFUSED' ? 'none' : 'other';
     }
   }
 
-  async function stop(): Promise<void> {
-    await server.close();
-    log.info('Stopped');
+  /** Joins a running hub, or becomes the hub when this window wants a server and none runs. */
+  async function tick(): Promise<void> {
+    if (role !== 'off') {
+      return;
+    }
+    if (!wantRunning && !settings().joinRunningServer) {
+      return;
+    }
+    const found = await probe();
+    if (found === 'hub') {
+      await becomePeer();
+      return;
+    }
+    if (!wantRunning) {
+      return;
+    }
+    if (found === 'other') {
+      reportPortConflict();
+      return;
+    }
+    await becomeHub();
+  }
+
+  function reportPortConflict(): void {
+    wantRunning = false;
+    if (!reportedPortConflict) {
+      reportedPortConflict = true;
+      void vscode.window.showErrorMessage(
+        `Remote Control: port ${settings().port} is used by another program. Change remoteControl.port.`,
+      );
+    }
+  }
+
+  async function becomeHub(): Promise<void> {
+    const { host, port } = settings();
+    const candidate = new Hub(local, getToken, path.join(context.extensionPath, 'media'), log, {
+      onClientsChanged: updateStatus,
+      onWindowsChanged: updateStatus,
+      onStopRequested: () => void run(stopAll),
+    });
+    try {
+      await candidate.start(host, port);
+    } catch (err) {
+      await candidate.stop(false);
+      if ((err as NodeJS.ErrnoException).code === 'EADDRINUSE') {
+        // Another window was faster. The next probe joins it.
+        return;
+      }
+      wantRunning = false;
+      void vscode.window.showErrorMessage(`Remote Control: could not start. ${errorMessage(err)}`);
+      return;
+    }
+    hub = candidate;
+    role = 'hub';
+    reportedPortConflict = false;
+    log.info(`Server running on ${host}:${port}`);
+    updateStatus();
+  }
+
+  async function becomePeer(): Promise<void> {
+    const { host, port } = settings();
+    const candidate: Peer = new Peer(local, getToken, hubHost(host), port, {
+      onLost: () => void run(() => peerLost(candidate)),
+      onStopRequested: () => void run(() => peerStopped(candidate)),
+    });
+    try {
+      await candidate.start();
+    } catch (err) {
+      await candidate.stop(false);
+      log.warn(`Could not join the server in another window: ${errorMessage(err)}`);
+      return;
+    }
+    peer = candidate;
+    role = 'peer';
+    log.info(`Joined the server on port ${port} that runs in another VS Code window`);
+    updateStatus();
+  }
+
+  /** The hub window went away without stopping the server: try to take over its port. */
+  async function peerLost(lost: Peer): Promise<void> {
+    if (peer !== lost) {
+      return;
+    }
+    await lost.stop(false);
+    peer = undefined;
+    role = 'off';
+    wantRunning = true;
+    log.info('The server window went away; taking over if no other window does');
+    updateStatus();
+    // Spread the windows out so that one of them clearly wins the port.
+    await new Promise((resolve) => setTimeout(resolve, Math.random() * 1000));
+    await tick();
+  }
+
+  async function peerStopped(stopped: Peer): Promise<void> {
+    if (peer !== stopped) {
+      return;
+    }
+    await stopped.stop(false);
+    peer = undefined;
+    role = 'off';
+    wantRunning = false;
+    log.info('Server stopped from another window');
+    updateStatus();
+  }
+
+  /** Stops the server for every window. */
+  async function stopAll(): Promise<void> {
+    wantRunning = false;
+    if (hub) {
+      await hub.stop(true);
+      hub = undefined;
+      role = 'off';
+      log.info('Server stopped');
+    } else if (peer) {
+      // The hub stops and then tells every window, this one included.
+      await peer.requestStopAll().catch((err) => log.warn(`Could not reach the server: ${errorMessage(err)}`));
+    }
+    updateStatus();
+  }
+
+  /** Leaves the current role. A hub hands over to the other windows only if `notifyPeers` is false. */
+  async function leave(notifyPeers: boolean): Promise<void> {
+    if (hub) {
+      await hub.stop(notifyPeers);
+      hub = undefined;
+    }
+    if (peer) {
+      await peer.stop(true);
+      peer = undefined;
+    }
+    role = 'off';
     updateStatus();
   }
 
@@ -170,8 +250,21 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     return hosts.map((h) => `http://${h}:${port}/#token=${token}`);
   }
 
+  async function start(): Promise<boolean> {
+    await run(async () => {
+      wantRunning = true;
+      reportedPortConflict = false;
+      await tick();
+      if (role === 'off' && wantRunning) {
+        // Lost the race for the port to another window: join it.
+        await tick();
+      }
+    });
+    return role !== 'off';
+  }
+
   async function showUrl(): Promise<void> {
-    if (!server.running && !(await start())) {
+    if (role === 'off' && !(await start())) {
       return;
     }
     const items: vscode.QuickPickItem[] = connectionUrls().map((url) => ({
@@ -179,7 +272,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       description: 'copy URL with token',
       detail: url,
     }));
-    items.push({ label: '$(circle-slash) Stop server', description: '', detail: undefined });
+    items.push({ label: '$(circle-slash) Stop server (all windows)', detail: undefined });
     const picked = await vscode.window.showQuickPick(items, {
       title: 'Remote Control: open one of these URLs on your other device',
       placeHolder: 'Select a URL to copy it (it includes the access token)',
@@ -188,46 +281,65 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       return;
     }
     if (!picked.detail) {
-      await stop();
+      await run(stopAll);
       return;
     }
     await vscode.env.clipboard.writeText(picked.detail);
     void vscode.window.showInformationMessage('Remote Control URL copied. It contains the access token: keep it private.');
   }
 
+  const probeTimer = setInterval(() => void run(tick), PROBE_INTERVAL_MS);
+
   context.subscriptions.push(
+    { dispose: () => clearInterval(probeTimer) },
+    // Closing this window: a hub leaves its port to the other windows, a peer says goodbye.
+    { dispose: () => void leave(false) },
     vscode.commands.registerCommand('remoteControl.start', async () => {
       if (await start()) {
         await showUrl();
       }
     }),
-    vscode.commands.registerCommand('remoteControl.stop', stop),
+    vscode.commands.registerCommand('remoteControl.stop', () => run(stopAll)),
     vscode.commands.registerCommand('remoteControl.showUrl', showUrl),
     vscode.commands.registerCommand('remoteControl.regenerateToken', async () => {
+      // Every window picks up the new token through the secret storage change event.
       token = newToken();
       await context.secrets.store(TOKEN_KEY, token);
-      server.dropClients();
-      log.info('Access token regenerated; existing clients disconnected');
-      if (server.running) {
+      hub?.dropClients();
+      log.info('Access token regenerated; connected clients were disconnected');
+      if (role !== 'off') {
         await showUrl();
       }
     }),
-    vscode.workspace.onDidChangeConfiguration(async (e) => {
-      if ((e.affectsConfiguration('remoteControl.host') || e.affectsConfiguration('remoteControl.port')) && server.running) {
-        await stop();
-        await start();
+    context.secrets.onDidChange(async (e) => {
+      if (e.key !== TOKEN_KEY || envToken) {
+        return;
+      }
+      const stored = await context.secrets.get(TOKEN_KEY);
+      if (stored && stored !== token) {
+        token = stored;
+        hub?.dropClients();
+      }
+    }),
+    vscode.workspace.onDidChangeConfiguration((e) => {
+      if (e.affectsConfiguration('remoteControl.host') || e.affectsConfiguration('remoteControl.port')) {
+        void run(async () => {
+          const wasRunning = wantRunning || role === 'hub';
+          await leave(true);
+          wantRunning = wasRunning;
+          reportedPortConflict = false;
+          await tick();
+        });
       }
     }),
   );
 
   updateStatus();
-  if (settings().autoStart) {
-    await start();
-  }
+  await run(tick);
 }
 
 export function deactivate(): void {
-  // Disposables registered in activate() close the server.
+  // Disposables registered in activate() stop the server or leave the hub.
 }
 
 function newToken(): string {

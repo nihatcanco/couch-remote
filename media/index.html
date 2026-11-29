@@ -19,6 +19,7 @@
   .top h1 { font-size: 16px; margin: 0; flex: 1; }
   .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--dim); }
   .dot.ok { background: var(--ok); } .dot.down { background: var(--err); } .dot.auth { background: var(--warn); }
+  #winSel { margin-top: 8px; padding: 6px 8px; font-size: 14px; }
   nav { display: flex; gap: 4px; margin-top: 8px; }
   nav button { flex: 1; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--dim); padding: 8px; font-size: 15px; border-radius: 0; }
   nav button.on { color: var(--fg); border-bottom-color: var(--accent2); }
@@ -85,6 +86,7 @@
 <body>
 <header>
   <div class="top"><span class="dot" id="dot" title="connection"></span><h1>VS Code Remote</h1><button class="link" data-a="token">Token</button></div>
+  <select id="winSel" class="hidden" title="VS Code window"></select>
   <nav>
     <button data-tab="debug" class="on">Run &amp; Debug<span class="count hidden" id="dbgCount"></span></button>
     <button data-tab="scm">Source Control<span class="count hidden" id="scmCount"></span></button>
@@ -135,6 +137,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 
 let token = '';
 let state = null;
+let winSel = '';
 let es = null;
 let outSel = '';
 let repoSel = '';
@@ -165,7 +168,7 @@ async function rpc(method, params = {}) {
   const r = await fetch('/api/rpc', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-    body: JSON.stringify({ method, params }),
+    body: JSON.stringify({ window: winSel, method, params }),
   });
   if (r.status === 401) { setConn('auth'); throw new Error('Unauthorized: the token is wrong. Tap "Token".'); }
   let j = {};
@@ -237,8 +240,31 @@ function switchTab(name) {
 function setCount(el, n) { el.textContent = n; el.classList.toggle('hidden', !n); }
 
 // ---------- rendering ----------
+function curWin() { return state?.windows.find((w) => w.id === winSel); }
+
+function windowLabel(w) {
+  const live = w.debug.sessions.filter((s) => s.state !== 'terminated');
+  const mark = live.some((s) => s.state === 'stopped') ? ' ⏸' : live.length ? ' ▶' : '';
+  const changes = w.scm.repos.reduce((n, r) => n + r.staged.length + r.changes.length + r.merge.length, 0);
+  return w.name + mark + (changes ? ` · ${changes} changes` : '');
+}
+
+function renderWindows() {
+  const wins = state.windows;
+  if (!wins.some((w) => w.id === winSel)) {
+    // Window ids change when a window reloads; fall back to the last chosen name.
+    const name = localStorage.getItem('rc-window');
+    winSel = (wins.find((w) => w.name === name) || wins[0])?.id || '';
+  }
+  const sel = $('#winSel');
+  sel.classList.toggle('hidden', wins.length < 2);
+  sel.innerHTML = wins.map((w) => `<option value="${esc(w.id)}" ${w.id === winSel ? 'selected' : ''} title="${esc(w.folders.join('\n'))}">${esc(windowLabel(w))}</option>`).join('');
+}
+
 function render() {
   if (!state) return;
+  renderWindows();
+  if (!curWin()) return;
   renderDebug();
   renderScm();
 }
@@ -250,7 +276,7 @@ function sessionLabel(s) {
 }
 
 function renderDebug() {
-  const d = state.debug;
+  const d = curWin().debug;
   const live = d.sessions.filter((s) => s.state !== 'terminated');
   const ended = d.sessions.filter((s) => s.state === 'terminated');
   setCount($('#dbgCount'), live.filter((s) => !s.parentId).length);
@@ -334,10 +360,10 @@ function splitPath(rel) {
   const i = rel.lastIndexOf('/');
   return i < 0 ? [rel, ''] : [rel.slice(i + 1), rel.slice(0, i)];
 }
-function currentRepo() { return state?.scm.repos.find((r) => r.root === repoSel); }
+function currentRepo() { return curWin()?.scm.repos.find((r) => r.root === repoSel); }
 
 function renderScm() {
-  const s = state.scm;
+  const s = curWin().scm;
   const err = $('#scmError');
   err.textContent = s.error || (s.repos.length ? '' : 'No Git repositories open in this window.');
   err.classList.toggle('hidden', !err.textContent);
@@ -451,13 +477,13 @@ const actions = {
   clearOut: () => { outputs.delete(outSel); renderOutput(); },
   dbg: (b) => act(b, 'debug.action', { sessionId: b.dataset.s, action: b.dataset.x }).catch(ignore),
   start: (b) => {
-    const c = state.debug.configs[Number(b.dataset.i)];
+    const c = curWin().debug.configs[Number(b.dataset.i)];
     const noDebug = !!b.dataset.nd;
     act(b, 'debug.start', { folder: c.folder, name: c.name, noDebug }, `${noDebug ? 'Running' : 'Debugging'} ${c.name}`).catch(ignore);
   },
   moreFrames: (b) => { allFrames.add(b.dataset.s); renderDebug(); },
   frame: (b) => {
-    const s = state.debug.sessions.find((x) => x.id === b.dataset.s);
+    const s = curWin().debug.sessions.find((x) => x.id === b.dataset.s);
     const f = s?.frames[Number(b.dataset.i)];
     if (f) showVariables(s.id, f);
   },
@@ -520,6 +546,12 @@ document.addEventListener('click', (e) => {
   if (b && actions[b.dataset.a]) { e.preventDefault(); actions[b.dataset.a](b); }
 });
 $('#modalBody').addEventListener('toggle', (e) => { if (e.target.matches('details[data-ref]') && e.target.open) loadVars(e.target); }, true);
+$('#winSel').onchange = (e) => {
+  winSel = e.target.value;
+  localStorage.setItem('rc-window', curWin()?.name || '');
+  closeModal();
+  render();
+};
 $('#outSession').onchange = (e) => { outSel = e.target.value; renderOutput(); };
 $('#repoSel').onchange = (e) => { repoSel = e.target.value; render(); };
 $('#msg').addEventListener('change', () => { if (repoSel) rpc('scm.setMessage', { root: repoSel, message: $('#msg').value }).catch(ignore); });

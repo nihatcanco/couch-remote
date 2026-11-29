@@ -57,6 +57,11 @@
           "type": "boolean",
           "default": false,
           "description": "Start the server automatically when VS Code starts."
+        },
+        "remoteControl.joinRunningServer": {
+          "type": "boolean",
+          "default": true,
+          "description": "Make this window available through a Remote Control server that another VS Code window already runs. The web page then lets you pick the window."
         }
       }
     }

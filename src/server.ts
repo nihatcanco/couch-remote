@@ -1,22 +1,38 @@
 import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as http from 'http';
+import * as os from 'os';
 import * as path from 'path';
 
-export type RpcHandler = (method: string, params: Record<string, unknown>, remote: string) => Promise<unknown>;
+/** Identifies our servers when probing a port. */
+export const APP_ID = 'vscode-remote-control';
+
 export type SendEvent = (event: string, data: unknown) => void;
 
+export interface RequestContext {
+  body: Record<string, unknown>;
+  /** Address of the client. */
+  remote: string;
+  /** True when the client runs on this machine. */
+  local: boolean;
+}
+
+export type Handler = (ctx: RequestContext) => unknown;
+
 export interface ServerOptions {
-  mediaDir: string;
   getToken: () => string;
-  rpc: RpcHandler;
-  snapshot: () => unknown;
-  /** Called for every new event-stream client, after the initial state was sent. */
-  onConnect?: (send: SendEvent) => void;
+  /** Token-protected routes, keyed by "METHOD /path". */
+  routes: Record<string, Handler>;
+  /** Routes that need no token, keyed by "METHOD /path". */
+  publicRoutes?: Record<string, Handler>;
+  /** When set, the web UI (index.html in this folder) is served at "/". */
+  mediaDir?: string;
+  /** When set, GET /api/events opens an event stream; called for each new client. */
+  onEventStream?: (send: SendEvent) => void;
   onClientsChanged?: (count: number) => void;
 }
 
-const MAX_BODY = 1024 * 1024;
+const MAX_BODY = 4 * 1024 * 1024;
 
 export class HttpError extends Error {
   constructor(readonly status: number, message: string) {
@@ -25,10 +41,10 @@ export class HttpError extends Error {
 }
 
 /**
- * Small HTTP server: serves the web UI, a token-protected JSON-RPC endpoint
- * and a Server-Sent Events stream that pushes state changes to clients.
+ * Small HTTP server with token authentication, JSON routes and a
+ * Server-Sent Events stream.
  */
-export class RemoteServer {
+export class HttpServer {
   private server?: http.Server;
   private readonly clients = new Set<http.ServerResponse>();
   private heartbeat?: NodeJS.Timeout;
@@ -43,7 +59,8 @@ export class RemoteServer {
     return this.clients.size;
   }
 
-  listen(host: string, port: number): Promise<void> {
+  /** Resolves with the port actually bound (useful with port 0). */
+  listen(host: string, port: number): Promise<number> {
     return new Promise((resolve, reject) => {
       const server = http.createServer((req, res) => {
         this.handle(req, res).catch((err) => {
@@ -57,7 +74,8 @@ export class RemoteServer {
         this.server = server;
         // Comment lines keep idle connections open through proxies and detect dead clients.
         this.heartbeat = setInterval(() => this.writeAll(': ping\n\n'), 25_000);
-        resolve();
+        const address = server.address();
+        resolve(typeof address === 'object' && address ? address.port : port);
       });
     });
   }
@@ -99,8 +117,10 @@ export class RemoteServer {
 
   private async handle(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
     const url = new URL(req.url ?? '/', 'http://localhost');
+    const key = `${req.method} ${url.pathname}`;
+    const remote = req.socket.remoteAddress ?? '?';
 
-    if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
+    if (this.opts.mediaDir && req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
       const html = await fs.promises.readFile(path.join(this.opts.mediaDir, 'index.html'));
       res.writeHead(200, {
         'Content-Type': 'text/html; charset=utf-8',
@@ -113,30 +133,28 @@ export class RemoteServer {
       return;
     }
 
+    const publicHandler = this.opts.publicRoutes?.[key];
+    if (publicHandler) {
+      sendJson(res, 200, { result: (await publicHandler({ body: {}, remote, local: isLocalAddress(remote) })) ?? null });
+      return;
+    }
     if (!url.pathname.startsWith('/api/')) {
       throw new HttpError(404, 'Not found');
     }
     if (!this.authorized(req, url)) {
       throw new HttpError(401, 'Unauthorized');
     }
-
-    if (req.method === 'GET' && url.pathname === '/api/events') {
-      this.openEventStream(req, res);
+    if (key === 'GET /api/events' && this.opts.onEventStream) {
+      this.openEventStream(req, res, this.opts.onEventStream);
       return;
     }
-    if (req.method === 'GET' && url.pathname === '/api/state') {
-      sendJson(res, 200, this.opts.snapshot());
-      return;
+    const handler = this.opts.routes[key];
+    if (!handler) {
+      throw new HttpError(404, 'Not found');
     }
-    if (req.method === 'POST' && url.pathname === '/api/rpc') {
-      const body = await readJson(req);
-      const method = typeof body.method === 'string' ? body.method : '';
-      const params = body.params && typeof body.params === 'object' ? (body.params as Record<string, unknown>) : {};
-      const result = await this.opts.rpc(method, params, req.socket.remoteAddress ?? '?');
-      sendJson(res, 200, { result: result ?? null });
-      return;
-    }
-    throw new HttpError(404, 'Not found');
+    const body = req.method === 'POST' ? await readJson(req) : {};
+    const result = await handler({ body, remote, local: isLocalAddress(remote) });
+    sendJson(res, 200, { result: result ?? null });
   }
 
   private authorized(req: http.IncomingMessage, url: URL): boolean {
@@ -148,7 +166,7 @@ export class RemoteServer {
     return given.length > 0 && crypto.timingSafeEqual(a, b);
   }
 
-  private openEventStream(req: http.IncomingMessage, res: http.ServerResponse): void {
+  private openEventStream(req: http.IncomingMessage, res: http.ServerResponse, onConnect: (send: SendEvent) => void): void {
     res.writeHead(200, {
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache',
@@ -157,8 +175,7 @@ export class RemoteServer {
     });
     req.socket.setKeepAlive(true);
     res.write('retry: 2000\n\n');
-    res.write(formatEvent('state', this.opts.snapshot()));
-    this.opts.onConnect?.((event, data) => res.write(formatEvent(event, data)));
+    onConnect((event, data) => res.write(formatEvent(event, data)));
     this.clients.add(res);
     this.opts.onClientsChanged?.(this.clients.size);
     req.on('close', () => {
@@ -167,6 +184,60 @@ export class RemoteServer {
       }
     });
   }
+}
+
+/** Calls a route of another instance of this server. Resolves with its `result`. */
+export function requestJson(
+  host: string,
+  port: number,
+  urlPath: string,
+  token: string,
+  body?: unknown,
+  timeoutMs = 5000,
+): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    const data = body === undefined ? undefined : Buffer.from(JSON.stringify(body));
+    const headers: http.OutgoingHttpHeaders = { Authorization: `Bearer ${token}` };
+    if (data) {
+      headers['Content-Type'] = 'application/json';
+      headers['Content-Length'] = data.length;
+    }
+    const req = http.request(
+      { host, port, path: urlPath, method: data ? 'POST' : 'GET', headers, agent: false, timeout: timeoutMs },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (chunk: Buffer) => chunks.push(chunk));
+        res.on('error', reject);
+        res.on('end', () => {
+          const status = res.statusCode ?? 500;
+          let parsed: { result?: unknown; error?: unknown } | undefined;
+          try {
+            parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+          } catch {
+            reject(new HttpError(status, `Unexpected response (HTTP ${status})`));
+            return;
+          }
+          if (status >= 400 || parsed?.error) {
+            reject(new HttpError(status, typeof parsed?.error === 'string' ? parsed.error : `HTTP ${status}`));
+            return;
+          }
+          resolve(parsed?.result);
+        });
+      },
+    );
+    req.on('timeout', () => req.destroy(new Error('Request timed out')));
+    req.on('error', reject);
+    req.end(data);
+  });
+}
+
+/** True when the address belongs to this machine. */
+export function isLocalAddress(address: string): boolean {
+  const addr = address.replace(/^::ffff:/, '');
+  if (addr === '127.0.0.1' || addr === '::1') {
+    return true;
+  }
+  return Object.values(os.networkInterfaces()).some((list) => list?.some((i) => i.address === addr));
 }
 
 function formatEvent(event: string, data: unknown): string {

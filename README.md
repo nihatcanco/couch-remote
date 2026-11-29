@@ -14,6 +14,11 @@ pushed live to the page using Server-Sent Events.
 - When paused, see the reason and the call stack. Tap a frame to browse its scopes and variables.
 - Live debug console output for each session, and an input to evaluate expressions in the paused frame.
 
+**Several VS Code windows**
+
+- One URL controls every open VS Code window. Pick the window at the top of the page. Each entry shows whether a
+  session is running (▶) or paused (⏸), and how many changes it has.
+
 **Source Control** (through VS Code's built-in Git extension)
 
 - Branch, upstream and ahead/behind counts. Fetch, pull and push (push sets the upstream on first push).
@@ -34,6 +39,20 @@ pushed live to the page using Server-Sent Events.
 
 The status bar shows the server state and the number of connected clients. Click it to show the URLs again.
 
+## Several VS Code windows
+
+The first window that starts the server owns the port; it is the *hub*. Every other window joins it automatically, and
+the web page shows a window picker:
+
+- A joining window does not open a port on the network. It runs a small server on `127.0.0.1` only, on a random port.
+  The hub forwards actions for that window to it.
+- A window that opens later joins within a few seconds.
+- If the hub window closes, another window takes over the port within a few seconds. The page reconnects by itself.
+- **Remote Control: Stop Server**, from any window, stops the server for all windows. No window takes over.
+- Set `remoteControl.joinRunningServer` to `false` in a workspace to keep that window out of the picker.
+
+All windows use the same access token, so the URL stays the same.
+
 Add `&tab=scm` to the URL to open the Source Control tab directly.
 
 ## Settings
@@ -41,8 +60,9 @@ Add `&tab=scm` to the URL to open the Source Control tab directly.
 | Setting | Default | Description |
 | --- | --- | --- |
 | `remoteControl.host` | `0.0.0.0` | Bind address. `0.0.0.0` allows other devices on the network. `127.0.0.1` allows only this machine. |
-| `remoteControl.port` | `7878` | Port. Each VS Code window needs its own port if several windows run the server. |
+| `remoteControl.port` | `7878` | Port of the server. |
 | `remoteControl.autoStart` | `false` | Start the server when VS Code starts. |
+| `remoteControl.joinRunningServer` | `true` | Make this window available through a server that another VS Code window already runs. |
 
 The environment variable `VSCODE_REMOTE_CONTROL_TOKEN` sets a fixed token instead of the stored one. This is
 useful for scripts and automated tests.
@@ -50,9 +70,9 @@ useful for scripts and automated tests.
 ## Commands
 
 - **Remote Control: Start Server**
-- **Remote Control: Stop Server**
+- **Remote Control: Stop Server** (all windows)
 - **Remote Control: Show Connection URL**
-- **Remote Control: Regenerate Access Token**. This disconnects all connected clients.
+- **Remote Control: Regenerate Access Token**. This disconnects all connected clients. All windows switch to the new token.
 
 ## Security
 
@@ -79,12 +99,15 @@ Do not forward the port on your router. Use one of these instead:
 The web page uses this API. You can also call it from scripts.
 
 - `GET /` serves the web UI (no token needed).
-- `GET /api/state` returns the current state as JSON.
+- `GET /api/hello` identifies the server (no token needed). Windows use it to find a running hub.
+- `GET /api/state` returns `{"result": {"windows": [...]}}`. Each window has an `id`, a `name`, its `folders`, and
+  its `debug` and `scm` state.
 - `GET /api/events` is the event stream, with these events:
-  - `state`: the full state, sent on every change.
-  - `output`: a batch of new debug console lines.
+  - `state`: the full state of all windows, sent on every change.
+  - `output`: a batch of new debug console lines. Each line has a `windowId`.
   - `output-backlog`: the buffered console lines, sent once on connect.
-- `POST /api/rpc` with the body `{"method": "...", "params": {...}}` returns `{"result": ...}` or `{"error": "..."}`.
+- `POST /api/rpc` with the body `{"window": "<window id>", "method": "...", "params": {...}}` returns
+  `{"result": ...}` or `{"error": "..."}`. Without `window`, the hub window runs the method.
 
 Send the token as the `Authorization: Bearer <token>` header. EventSource cannot set headers, so the event stream also
 accepts `?token=<token>`.
@@ -109,14 +132,17 @@ Example:
 
 ```sh
 curl -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-  -d '{"method":"debug.start","params":{"folder":"file:///path/to/project","name":"Launch Program"}}' \
+  -d '{"window":"<window id>","method":"debug.start","params":{"folder":"file:///path/to/project","name":"Launch Program"}}' \
   http://192.168.1.20:7878/api/rpc
 ```
 
 ## Project layout
 
-- `src/extension.ts`: activation, commands, status bar, RPC routing.
-- `src/server.ts`: HTTP server, token check, event stream.
+- `src/extension.ts`: activation, commands, status bar, and the choice of role (hub, joined window, or off).
+- `src/local.ts`: this window's state and actions.
+- `src/hub.ts`: the window that owns the port. It serves the page, combines all windows' state and forwards actions.
+- `src/peer.ts`: a window that joined a hub. It pushes its state and receives actions on `127.0.0.1`.
+- `src/server.ts`: HTTP server, token check, event stream, and a small JSON client.
 - `src/debug.ts`: debug session tracking (a debug adapter tracker) and DAP requests.
 - `src/scm.ts`: wrapper around the built-in Git extension API, and diffs with the `git` CLI.
 - `src/gitTypes.ts`: the subset of the Git extension API types that the extension uses.
@@ -128,3 +154,5 @@ curl -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   user settings are not listed.
 - Breakpoints cannot be added or removed remotely yet.
 - Restarting a session that is not the active one stops it and starts it again with its resolved configuration.
+- Windows only join a hub on the same machine. With VS Code Remote (SSH, containers, WSL), the extension runs on the
+  remote side, so windows on different hosts each need their own server.
