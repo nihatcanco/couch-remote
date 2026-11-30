@@ -264,7 +264,7 @@ function render() {
   renderScm(w);
 }
 
-function sessionCard(s, depth) {
+function sessionCard(s, depth, hasChild) {
   const paused = s.state === 'stopped';
   const ended = s.state === 'terminated';
   const reason = s.reason && s.reason !== 'pause' ? ' · ' + esc(s.reason) : '';
@@ -274,7 +274,7 @@ function sessionCard(s, depth) {
       ? `<span class="badge paused">${icon('pause', 'sm')}Paused${reason}</span>`
       : '<span class="badge running"><span class="pulse"></span>Running</span>';
   const meta = [s.type, s.folder, s.description].filter(Boolean).map(esc).join(' · ');
-  const cls = ['card', 'session', paused && 'paused', ended && 'ended', depth && `depth-${Math.min(depth, 4)}`].filter(Boolean).join(' ');
+  const cls = ['card', 'session', paused && 'paused', ended && 'ended', depth && 'child', hasChild && 'has-child'].filter(Boolean).join(' ');
   let html = `<article class="${cls}"><div class="card-head"><div class="title">${esc(s.name)}</div>${badge}</div>${meta ? `<div class="meta">${meta}</div>` : ''}`;
   if (!ended) {
     const tool = (action, ic, label, key, { cls = '', off = false } = {}) =>
@@ -315,7 +315,7 @@ function renderDebug(w) {
   live.filter((s) => !s.parentId || !live.some((p) => p.id === s.parentId)).forEach((s) => add(s, 0));
   ended.forEach((s) => ordered.push([s, 0]));
   $('#sessions').innerHTML = ordered.length
-    ? ordered.map(([s, depth]) => sessionCard(s, depth)).join('')
+    ? ordered.map(([s, depth], i) => sessionCard(s, depth, ordered[i + 1]?.[1] > 0)).join('')
     : empty('debug', 'No debug sessions.', 'Start one from the launch configurations.');
 
   const groups = new Map();

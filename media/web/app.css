@@ -226,7 +226,7 @@ input:disabled, select:disabled { opacity: .6; cursor: default; }
 /* ---------- Layout ---------- */
 
 .panes {
-  padding: 14px max(12px, env(safe-area-inset-right)) calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 24px) max(12px, env(safe-area-inset-left));
+  padding: 14px max(14px, env(safe-area-inset-right)) calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 24px) max(14px, env(safe-area-inset-left));
 }
 .pane-inner { max-width: 860px; margin: 0 auto; }
 .pane-title { display: none; }
@@ -282,7 +282,7 @@ input:disabled, select:disabled { opacity: .6; cursor: default; }
   .pane + .pane { border-left: 1px solid var(--border); }
   .pane-title {
     display: flex; align-items: center; gap: 10px;
-    font-size: 19px; font-weight: 700; letter-spacing: -.01em; margin: 2px 2px 18px;
+    font-size: 19px; font-weight: 700; letter-spacing: -.01em; margin: 2px 0 18px;
   }
   .pane-title .ic { width: 22px; height: 22px; color: var(--accent-text); }
   #toast { left: auto; right: 24px; bottom: 24px; transform: none; }
@@ -293,13 +293,13 @@ input:disabled, select:disabled { opacity: .6; cursor: default; }
 .group { margin-bottom: 24px; }
 .group-head {
   display: flex; align-items: center; gap: 6px;
-  min-height: 34px; margin: 0 2px 8px;
+  min-height: 34px; margin: 0 0 8px;
   font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted);
 }
 .group-head .btn, .group-head .select, .group-head .icon-btn { text-transform: none; letter-spacing: 0; }
 .group-head .icon-btn { width: 34px; height: 34px; }
 .pill { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--badge-bg); color: var(--badge-fg); font-size: 11px; letter-spacing: 0; }
-.sub-label { margin: 14px 4px 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.sub-label { margin: 14px 0 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .sub-label:first-child { margin-top: 0; }
 
 .card {
@@ -330,11 +330,14 @@ input:disabled, select:disabled { opacity: .6; cursor: default; }
 
 /* ---------- Run & Debug ---------- */
 
+.session { position: relative; }
 .session + .session { margin-top: 10px; }
-.session.depth-1 { margin-left: 16px; }
-.session.depth-2 { margin-left: 32px; }
-.session.depth-3, .session.depth-4 { margin-left: 44px; }
-.session.paused { border-color: color-mix(in srgb, var(--warn) 55%, var(--border)); box-shadow: 0 0 0 3px var(--warn-soft), var(--shadow); }
+/* A child session hangs under its parent, so they read as one block. Cards are not indented: their toolbars line
+   up. */
+.session.child { margin-top: -1px; border-top-left-radius: 0; border-top-right-radius: 0; }
+.session.has-child { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+/* The ring is inside the border, so a paused card is as wide as the others. */
+.session.paused { z-index: 1; border-color: color-mix(in srgb, var(--warn) 55%, var(--border)); box-shadow: inset 0 0 0 2px var(--warn-soft), var(--shadow); }
 .session.ended { opacity: .62; box-shadow: none; }
 .card-head { display: flex; align-items: flex-start; gap: 10px; }
 .card-head .title { flex: 1; min-width: 0; font-weight: 650; overflow-wrap: anywhere; }
@@ -366,7 +369,7 @@ input:disabled, select:disabled { opacity: .6; cursor: default; }
 }
 
 .stack { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
-.stack-title { margin: 0 2px 4px; font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.stack-title { margin: 0 0 4px; font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
 .frames { list-style: none; margin: 0; padding: 0; }
 .frame {
   width: 100%; display: flex; align-items: center; gap: 10px;
