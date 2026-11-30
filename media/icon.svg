@@ -1,25 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0.35" y2="1">
-      <stop offset="0" stop-color="#5D4AD8"/>
-      <stop offset="1" stop-color="#2A2075"/>
-    </linearGradient>
-    <linearGradient id="back" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#FF8D6E"/>
-      <stop offset="1" stop-color="#F7684D"/>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.3" y2="1">
+      <stop offset="0" stop-color="#2F2F33"/>
+      <stop offset="1" stop-color="#18181A"/>
     </linearGradient>
   </defs>
   <rect width="128" height="128" rx="28" fill="url(#bg)"/>
-  <ellipse cx="64" cy="104" rx="47" ry="5" fill="#140F3D" opacity=".45"/>
-  <rect x="25" y="36" width="78" height="48" rx="14" fill="url(#back)"/>
-  <path d="M58 46.5v19l16-9.5z" fill="#FFF4EC" stroke="#FFF4EC" stroke-width="5" stroke-linejoin="round"/>
-  <rect x="21" y="96" width="7" height="10" rx="2.5" fill="#1B154E"/>
-  <rect x="100" y="96" width="7" height="10" rx="2.5" fill="#1B154E"/>
-  <rect x="30" y="74" width="68" height="25" rx="8" fill="#E2523B"/>
-  <rect x="31" y="74" width="32" height="12" rx="6" fill="#FF9578"/>
-  <rect x="65" y="74" width="32" height="12" rx="6" fill="#FF9578"/>
-  <rect x="12" y="58" width="26" height="42" rx="12" fill="#F2614A"/>
-  <rect x="90" y="58" width="26" height="42" rx="12" fill="#F2614A"/>
-  <rect x="12" y="58" width="26" height="14" rx="7" fill="#FF8467"/>
-  <rect x="90" y="58" width="26" height="14" rx="7" fill="#FF8467"/>
+  <!-- A faint edge keeps the tile visible on dark backgrounds. -->
+  <rect x=".5" y=".5" width="127" height="127" rx="27.5" fill="none" stroke="#FFFFFF" stroke-opacity=".07"/>
+  <rect x="26" y="27" width="76" height="52" rx="16" fill="#0B62C4"/>
+  <rect x="20" y="93" width="8" height="11" rx="3" fill="#0A0A0B"/>
+  <rect x="100" y="93" width="8" height="11" rx="3" fill="#0A0A0B"/>
+  <rect x="34" y="71" width="60" height="25" rx="7" fill="#1F78DD"/>
+  <rect x="35" y="70" width="28.5" height="12" rx="6" fill="#4FA0FF"/>
+  <rect x="64.5" y="70" width="28.5" height="12" rx="6" fill="#4FA0FF"/>
+  <rect x="11" y="55" width="29" height="41" rx="13" fill="#2B86EE"/>
+  <rect x="88" y="55" width="29" height="41" rx="13" fill="#2B86EE"/>
+  <rect x="11" y="55" width="29" height="13" rx="6.5" fill="#4FA0FF"/>
+  <rect x="88" y="55" width="29" height="13" rx="6.5" fill="#4FA0FF"/>
+  <!-- The debug Continue glyph on the backrest. -->
+  <rect x="47" y="38" width="7" height="22" rx="2.5" fill="#FFFFFF"/>
+  <path d="M61 40.5v17l14-8.5z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round"/>
 </svg>
