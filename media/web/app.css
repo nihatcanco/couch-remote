@@ -3,18 +3,18 @@
 
 :root {
   color-scheme: light dark;
-  --bg: #f6f5fb;
+  --bg: #f5f7fb;
   --surface: #ffffff;
-  --surface-2: #f1eff8;
-  --surface-3: #e6e3f1;
-  --border: #e3e0ed;
-  --border-strong: #cdc9de;
-  --text: #1c1a26;
-  --muted: #676480;
-  --accent: #5b4bd6;
-  --accent-hover: #4b3bc4;
-  --accent-text: #4f3fcf;
-  --accent-soft: rgba(91, 75, 214, .12);
+  --surface-2: #eef2f8;
+  --surface-3: #e2e8f1;
+  --border: #dfe5ee;
+  --border-strong: #c8d1de;
+  --text: #18202c;
+  --muted: #5d6a7d;
+  --accent: #2563eb;
+  --accent-hover: #1d4fd0;
+  --accent-text: #1f5ad8;
+  --accent-soft: rgba(37, 99, 235, .11);
   --on-accent: #ffffff;
   --ok: #17865c;
   --ok-soft: rgba(23, 134, 92, .12);
@@ -26,11 +26,11 @@
   --add-bg: rgba(46, 160, 67, .13);
   --del: #c0362d;
   --del-bg: rgba(220, 60, 50, .11);
-  --info: #2f6fdb;
-  --code-bg: #fbfaff;
-  --backdrop: rgba(20, 16, 40, .42);
-  --shadow: 0 1px 2px rgba(25, 20, 60, .05), 0 3px 12px rgba(25, 20, 60, .05);
-  --shadow-lg: 0 12px 40px rgba(25, 20, 60, .22);
+  --info: #0e8a96;
+  --code-bg: #f9fbfe;
+  --backdrop: rgba(12, 20, 36, .42);
+  --shadow: 0 1px 2px rgba(15, 30, 60, .05), 0 3px 12px rgba(15, 30, 60, .05);
+  --shadow-lg: 0 12px 40px rgba(15, 30, 60, .22);
   --radius: 14px;
   --radius-sm: 10px;
   --tap: 38px;
@@ -41,18 +41,18 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #15141b;
-    --surface: #1e1d27;
-    --surface-2: #272533;
-    --surface-3: #312f40;
-    --border: #2e2c3b;
-    --border-strong: #433f57;
-    --text: #ecebf3;
-    --muted: #9d9ab2;
-    --accent: #6f5ff2;
-    --accent-hover: #8072f6;
-    --accent-text: #ab9fff;
-    --accent-soft: rgba(124, 108, 255, .18);
+    --bg: #11151b;
+    --surface: #19202a;
+    --surface-2: #222a36;
+    --surface-3: #2c3543;
+    --border: #29313d;
+    --border-strong: #3b4657;
+    --text: #e8edf4;
+    --muted: #93a1b4;
+    --accent: #2b6ef0;
+    --accent-hover: #3f7ef2;
+    --accent-text: #7fb6ff;
+    --accent-soft: rgba(59, 130, 246, .18);
     --ok: #43c793;
     --ok-soft: rgba(67, 199, 147, .14);
     --warn: #f2b544;
@@ -63,8 +63,8 @@
     --add-bg: rgba(46, 160, 67, .17);
     --del: #ff7b72;
     --del-bg: rgba(248, 81, 73, .15);
-    --info: #6cb6ff;
-    --code-bg: #121118;
+    --info: #4fc7d2;
+    --code-bg: #0d1117;
     --backdrop: rgba(0, 0, 0, .55);
     --shadow: 0 1px 2px rgba(0, 0, 0, .25), 0 3px 12px rgba(0, 0, 0, .18);
     --shadow-lg: 0 14px 48px rgba(0, 0, 0, .6);
