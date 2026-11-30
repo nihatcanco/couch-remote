@@ -11,12 +11,17 @@ on:
 
 permissions:
   contents: write
+  # vsce exchanges GitHub's OIDC token for a short-lived Marketplace credential (Trusted Publishing). The publisher's
+  # policy on the Marketplace names this repository, this file and the marketplace environment, so renaming the file
+  # or the environment breaks publishing.
+  id-token: write
 
 jobs:
   publish:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    # The tokens live in this environment, so it can require an approval before anything is published.
+    # Only runs in this environment can publish to the Marketplace, and the Open VSX token lives here, so the
+    # environment can require an approval before anything is published.
     environment: marketplace
     steps:
       # Actions are pinned to commit SHAs so a moved tag cannot change what runs here.
@@ -58,9 +63,7 @@ jobs:
           git tag "v$VERSION"
           git push "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:main "v$VERSION"
       - name: Publish to the Visual Studio Marketplace
-        run: npx vsce publish --packagePath extension.vsix
-        env:
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: npx vsce publish --oidc --packagePath extension.vsix
       - name: Publish to Open VSX
         run: |
           if [ -z "$OVSX_PAT" ]; then
