@@ -118,6 +118,8 @@ export class Hub {
     vscode.Disposable.from(...this.subscriptions).dispose();
     this.subscriptions.length = 0;
     if (notifyPeers) {
+      // Tells the web pages not to reconnect: the token should not go to whatever uses the port next.
+      this.server.broadcast('stopped', {});
       await Promise.allSettled(
         [...this.peers.values()].map((p) => callWindow(peerEndpoint(p), '/api/control/stop', this.server.link, {}, 2000)),
       );

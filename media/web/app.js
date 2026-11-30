@@ -7,6 +7,8 @@ let token = '';
 let state = null;
 let winSel = '';
 let es = null;
+/** Set when the server was stopped in VS Code: the page then waits for "Reconnect". */
+let serverStopped = false;
 let outSel = '';
 let repoSel = '';
 let msgRepo = '';
@@ -65,6 +67,8 @@ async function act(btn, method, params, okMsg) {
 function setConn(s) { $('#dot').className = 'dot ' + s; }
 function connect() {
   if (es) es.close();
+  serverStopped = false;
+  $('#reconnect').classList.add('hidden');
   if (!token) { setConn('auth'); return; }
   es = new EventSource('/api/events?token=' + encodeURIComponent(token));
   es.onopen = () => setConn('ok');
@@ -75,12 +79,22 @@ function connect() {
     renderOutput();
   });
   es.addEventListener('output', (e) => { for (const l of JSON.parse(e.data)) addOutput(l, true); });
+  es.addEventListener('stopped', () => {
+    // Stop reconnecting, so the token is not sent to whatever program uses the port next.
+    serverStopped = true;
+    es.close();
+    setConn('down');
+    $('#reconnect').classList.remove('hidden');
+    toast('The server was stopped in VS Code.');
+  });
   es.onerror = () => {
+    if (serverStopped) return;
     setConn('down');
     if (es.readyState === EventSource.CLOSED) setTimeout(recover, 2500);
   };
 }
 async function recover() {
+  if (serverStopped) return;
   try {
     const r = await fetch('/api/state', { headers: { Authorization: 'Bearer ' + token } });
     // Without a new token, wait until "Token" is tapped instead of asking again and again.
@@ -346,6 +360,7 @@ const ignore = () => {};
 
 const actions = {
   token: () => { askToken(); connect(); },
+  reconnect: () => connect(),
   closeModal,
   clearEnded: (b) => act(b, 'debug.clearEnded').catch(ignore),
   clearOut: () => { outputs.delete(outSel); renderOutput(); },

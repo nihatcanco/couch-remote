@@ -148,6 +148,21 @@ describe('a hub and a peer window', () => {
     await eventually(() => stopped, 'the peer is asked to stop');
   });
 
+  test('stopping the hub for all windows tells the web pages not to reconnect', async () => {
+    const { hub, port } = await startHub();
+    const received = new Promise<string>((resolve, reject) => {
+      const req = http.get({ host: '127.0.0.1', port, path: `/api/events?token=${TOKEN}`, agent: false }, (res) => {
+        let text = '';
+        res.on('data', (c: Buffer) => (text += c.toString('utf8')));
+        res.on('end', () => resolve(text));
+      });
+      req.on('error', reject);
+    });
+    await eventually(() => hub.clientCount === 1, 'the page is connected');
+    await hub.stop(true);
+    assert.match(await received, /event: stopped\n/);
+  });
+
   test('the peer notices when the hub goes away', async () => {
     const { hub, port } = await startHub();
     let lost = false;

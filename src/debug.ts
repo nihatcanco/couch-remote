@@ -1,3 +1,4 @@
+import * as path from 'path';
 import * as vscode from 'vscode';
 
 export interface OutputLine {
@@ -344,7 +345,7 @@ export class DebugController implements vscode.Disposable {
           id: toInt(f.id),
           name: String(f.name),
           path: f.source?.path,
-          source: f.source?.name ?? f.source?.path,
+          source: sourceLabel(f.source),
           line: toInt(f.line),
           column: toInt(f.column),
         }),
@@ -407,6 +408,16 @@ export function newestLines(lines: OutputLine[], maxLines: number, maxChars: num
     chars += lines[start].text.length;
   }
   return start === 0 ? lines : lines.slice(start);
+}
+
+/** A short name for a frame's source: relative to its workspace folder, or the file name. Phones have little room. */
+function sourceLabel(source: { name?: string; path?: string } | undefined): string | undefined {
+  const file = source?.path;
+  if (file && path.isAbsolute(file)) {
+    const folder = vscode.workspace.getWorkspaceFolder(vscode.Uri.file(file));
+    return folder ? path.relative(folder.uri.fsPath, file).split(path.sep).join('/') : path.basename(file);
+  }
+  return source?.name ?? file;
 }
 
 function toInt(v: unknown): number {
