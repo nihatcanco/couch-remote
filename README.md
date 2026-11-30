@@ -10,7 +10,7 @@ through debug sessions, follow the debug console, review diffs, commit and push,
 The extension runs a small web server inside VS Code and serves a mobile-friendly page to the devices you connect.
 Changes show up on the page as they happen.
 
-![Couch Remote on a phone: a paused debug session with its call stack, the Source Control changes with a commit message, and the diff of a file](media/screenshot.png)
+![Couch Remote on a phone in the dark theme: a paused debug session with its call stack, the Source Control changes with a commit message, and the diff of a file](media/screenshot.png)
 
 ## Features
 
@@ -26,7 +26,7 @@ Changes show up on the page as they happen.
 
 - Branch, upstream and ahead/behind counts. Fetch, pull and push; the first push of a branch sets its upstream.
 - Staged, unstaged and merge changes. Stage, unstage and discard one file or all of them.
-- Tap a file to see its diff.
+- Tap a file to see its diff, with line numbers.
 - Commit with a message. If nothing is staged, you can stage everything and commit.
 - Switch branches, or create a branch from the current HEAD.
 - Several repositories in one window.
@@ -43,9 +43,12 @@ Changes show up on the page as they happen.
 - In desktop browsers, Run & Debug and Source Control sit side by side, and VS Code's debug keys work: F5 continues,
   F6 pauses, F10 steps over, F11 steps into and Shift+F11 steps out. Ctrl+Enter (⌘+Enter on a Mac) commits, and ↑ and ↓
   bring back expressions you evaluated.
-- Light and dark themes follow the device's setting.
+- The page looks like VS Code: it uses the colors of the Light Modern and Dark Modern themes and follows the device's
+  light or dark setting.
+- A banner tells you when the connection to VS Code is lost or the server was stopped, and the page reconnects as
+  soon as you bring it back to the front on your phone.
 
-![Couch Remote in a desktop browser: Run & Debug with a paused session and its call stack, next to Source Control with staged and unstaged changes](media/screenshot-desktop.png)
+![Couch Remote in a desktop browser in the light theme: Run & Debug with a paused session and its call stack, next to Source Control with staged and unstaged changes](media/screenshot-desktop.png)
 
 ## Installation
 
@@ -220,7 +223,9 @@ npm run package    # builds a .vsix
 - `src/gitTypes.ts`: the subset of the Git extension API types that the extension uses.
 - `src/panel.ts`, `media/panel.js`, `media/panel.css`: the Couch Remote view in the Activity Bar.
 - `media/web/`: the page for other devices (plain HTML, CSS and JavaScript, no build step) and its icons.
-- `media/icon.svg`, `media/app-icon.svg`, `media/activity-bar.svg`: the icon sources.
+- `media/icon.svg`, `media/app-icon.svg`, `media/web/favicon.svg`, `media/activity-bar.svg`: the icon sources.
+  `media/icon.png` (256 px) is rendered from `icon.svg`, and `media/web/apple-touch-icon.png` (180 px),
+  `icon-192.png` and `icon-512.png` from `app-icon.svg`. The favicon is a simpler version that stays legible at 16 px.
 
 Note user-facing changes under `## Unreleased` in [CHANGELOG.md](CHANGELOG.md). Releases are made by running the
 **Publish** workflow on GitHub, which picks the next version, renames that section to it, and publishes to the Visual
