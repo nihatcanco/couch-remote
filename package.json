@@ -1,15 +1,24 @@
 {
   "name": "couch-remote",
   "displayName": "Couch Remote",
-  "description": "Control Run & Debug and Source Control from a phone or another device through a small web UI.",
+  "description": "Control Run & Debug and Source Control from your phone or another device: start and step through debug sessions, review diffs, commit and push.",
   "version": "0.1.0",
-  "publisher": "local",
+  "publisher": "nihatcanco",
+  "author": "Nihatcan Colpan",
   "license": "MIT",
   "icon": "media/icon.png",
   "galleryBanner": {
     "color": "#F1EEFF",
     "theme": "light"
   },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nihatcanco/couch-remote.git"
+  },
+  "bugs": {
+    "url": "https://github.com/nihatcanco/couch-remote/issues"
+  },
+  "homepage": "https://github.com/nihatcanco/couch-remote#readme",
   "engines": {
     "vscode": "^1.90.0"
   },
@@ -17,6 +26,18 @@
     "Debuggers",
     "SCM Providers",
     "Other"
+  ],
+  "keywords": [
+    "remote",
+    "remote control",
+    "phone",
+    "mobile",
+    "tablet",
+    "debug",
+    "debugging",
+    "git",
+    "source control",
+    "qr code"
   ],
   "capabilities": {
     "untrustedWorkspaces": {
@@ -115,6 +136,11 @@
   "devDependencies": {
     "@types/node": "^20.0.0",
     "@types/vscode": "~1.90.0",
+    "@vscode/vsce": "^4.1.1",
+    "ovsx": "^1.4.0",
     "typescript": "^5.6.0"
+  },
+  "overrides": {
+    "minimatch": "^11.0.1"
   }
 }

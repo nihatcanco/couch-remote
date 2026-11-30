@@ -1,6 +1,14 @@
+.github/**
 .vscode/**
 src/**
-node_modules/**
-tsconfig.json
+out/test/**
 **/*.map
+**/*.ts
+media/icon.svg
+media/app-icon.svg
+media/screenshot.png
+tsconfig.json
 .gitignore
+node_modules/**
+*.vsix
+SECURITY.md
