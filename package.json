@@ -5,6 +5,11 @@
   "version": "0.1.0",
   "publisher": "local",
   "license": "MIT",
+  "icon": "media/icon.png",
+  "galleryBanner": {
+    "color": "#F1EEFF",
+    "theme": "light"
+  },
   "engines": {
     "vscode": "^1.90.0"
   },
@@ -33,7 +38,7 @@
         {
           "id": "couchRemote",
           "title": "Couch Remote",
-          "icon": "media/icon.svg"
+          "icon": "media/activity-bar.svg"
         }
       ]
     },
@@ -42,7 +47,8 @@
         {
           "type": "webview",
           "id": "couchRemote.panel",
-          "name": "Couch Remote"
+          "name": "Couch Remote",
+          "icon": "media/activity-bar.svg"
         }
       ]
     },

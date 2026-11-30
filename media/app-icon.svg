@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#5D4AD8"/>
+      <stop offset="1" stop-color="#2A2075"/>
+    </linearGradient>
+    <linearGradient id="back" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FF8D6E"/>
+      <stop offset="1" stop-color="#F7684D"/>
+    </linearGradient>
+  </defs>
+  <!-- Full-bleed square for phone home screens. The sofa fits the 80% safe circle of maskable icons. -->
+  <rect width="128" height="128" fill="url(#bg)"/>
+  <g transform="translate(64 66) scale(0.8) translate(-64 -71)">
+  <ellipse cx="64" cy="104" rx="47" ry="5" fill="#140F3D" opacity=".45"/>
+  <rect x="25" y="36" width="78" height="48" rx="14" fill="url(#back)"/>
+  <path d="M58 46.5v19l16-9.5z" fill="#FFF4EC" stroke="#FFF4EC" stroke-width="5" stroke-linejoin="round"/>
+  <rect x="21" y="96" width="7" height="10" rx="2.5" fill="#1B154E"/>
+  <rect x="100" y="96" width="7" height="10" rx="2.5" fill="#1B154E"/>
+  <rect x="30" y="74" width="68" height="25" rx="8" fill="#E2523B"/>
+  <rect x="31" y="74" width="32" height="12" rx="6" fill="#FF9578"/>
+  <rect x="65" y="74" width="32" height="12" rx="6" fill="#FF9578"/>
+  <rect x="12" y="58" width="26" height="42" rx="12" fill="#F2614A"/>
+  <rect x="90" y="58" width="26" height="42" rx="12" fill="#F2614A"/>
+  <rect x="12" y="58" width="26" height="14" rx="7" fill="#FF8467"/>
+  <rect x="90" y="58" width="26" height="14" rx="7" fill="#FF8467"/>
+  </g>
+</svg>
