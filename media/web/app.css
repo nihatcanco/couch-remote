@@ -1,36 +1,46 @@
 /* Couch Remote web UI. Mobile first: one column with a bottom tab bar on phones, two panes side by side on wide
    screens. Follows the system's light or dark theme. */
 
+/* Colors of VS Code's default themes: Light Modern, and Dark Modern when the device is dark. The page looks like
+   VS Code's side bar (where Run & Debug and Source Control live), with cards in the editor's color. */
 :root {
   color-scheme: light dark;
-  --bg: #f5f7fb;
+  --bg: #f8f8f8;
   --surface: #ffffff;
-  --surface-2: #eef2f8;
-  --surface-3: #e2e8f1;
-  --border: #dfe5ee;
-  --border-strong: #c8d1de;
-  --text: #18202c;
-  --muted: #5d6a7d;
-  --accent: #2563eb;
-  --accent-hover: #1d4fd0;
-  --accent-text: #1f5ad8;
-  --accent-soft: rgba(37, 99, 235, .11);
+  --surface-2: #e5e5e5;
+  --surface-3: #cccccc;
+  --hover: #f2f2f2;
+  --input-bg: #ffffff;
+  --border: #e5e5e5;
+  --border-strong: #cecece;
+  --text: #3b3b3b;
+  --muted: #717171;
+  --accent: #005fb8;
+  --accent-hover: #0258a8;
+  --accent-text: #005fb8;
+  --accent-soft: rgba(0, 95, 184, .1);
   --on-accent: #ffffff;
-  --ok: #17865c;
-  --ok-soft: rgba(23, 134, 92, .12);
-  --warn: #a96500;
-  --warn-soft: rgba(214, 140, 0, .14);
-  --danger: #cf3535;
-  --danger-soft: rgba(207, 53, 53, .1);
-  --add: #19773f;
-  --add-bg: rgba(46, 160, 67, .13);
-  --del: #c0362d;
-  --del-bg: rgba(220, 60, 50, .11);
-  --info: #0e8a96;
-  --code-bg: #f9fbfe;
-  --backdrop: rgba(12, 20, 36, .42);
-  --shadow: 0 1px 2px rgba(15, 30, 60, .05), 0 3px 12px rgba(15, 30, 60, .05);
-  --shadow-lg: 0 12px 40px rgba(15, 30, 60, .22);
+  --badge-bg: #cccccc;
+  --badge-fg: #3b3b3b;
+  --ok: #388a34;
+  --ok-soft: rgba(56, 138, 52, .12);
+  --warn: #bf8803;
+  --warn-soft: rgba(191, 136, 3, .13);
+  --danger: #cd3131;
+  --danger-soft: rgba(205, 49, 49, .1);
+  --git-modified: #895503;
+  --git-added: #587c0c;
+  --git-untracked: #007100;
+  --git-deleted: #ad0707;
+  --git-renamed: #007100;
+  --add: #587c0c;
+  --add-bg: rgba(155, 185, 85, .2);
+  --del: #ad0707;
+  --del-bg: rgba(255, 0, 0, .12);
+  --code-bg: #f8f8f8;
+  --backdrop: rgba(0, 0, 0, .3);
+  --shadow: 0 1px 2px rgba(0, 0, 0, .06);
+  --shadow-lg: 0 0 8px 2px rgba(0, 0, 0, .16);
   --radius: 14px;
   --radius-sm: 10px;
   --tap: 38px;
@@ -41,33 +51,41 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #11151b;
-    --surface: #19202a;
-    --surface-2: #222a36;
-    --surface-3: #2c3543;
-    --border: #29313d;
-    --border-strong: #3b4657;
-    --text: #e8edf4;
-    --muted: #93a1b4;
-    --accent: #2b6ef0;
-    --accent-hover: #3f7ef2;
-    --accent-text: #7fb6ff;
-    --accent-soft: rgba(59, 130, 246, .18);
-    --ok: #43c793;
-    --ok-soft: rgba(67, 199, 147, .14);
-    --warn: #f2b544;
-    --warn-soft: rgba(242, 181, 68, .14);
-    --danger: #ff6b6b;
-    --danger-soft: rgba(255, 107, 107, .13);
-    --add: #5ad48d;
-    --add-bg: rgba(46, 160, 67, .17);
-    --del: #ff7b72;
-    --del-bg: rgba(248, 81, 73, .15);
-    --info: #4fc7d2;
-    --code-bg: #0d1117;
-    --backdrop: rgba(0, 0, 0, .55);
-    --shadow: 0 1px 2px rgba(0, 0, 0, .25), 0 3px 12px rgba(0, 0, 0, .18);
-    --shadow-lg: 0 14px 48px rgba(0, 0, 0, .6);
+    --bg: #181818;
+    --surface: #1f1f1f;
+    --surface-2: #313131;
+    --surface-3: #3c3c3c;
+    --hover: #2a2d2e;
+    --input-bg: #313131;
+    --border: #2b2b2b;
+    --border-strong: #3c3c3c;
+    --text: #cccccc;
+    --muted: #9d9d9d;
+    --accent: #0078d4;
+    --accent-hover: #026ec1;
+    --accent-text: #4daafc;
+    --accent-soft: rgba(0, 120, 212, .22);
+    --badge-bg: #616161;
+    --badge-fg: #f8f8f8;
+    --ok: #73c991;
+    --ok-soft: rgba(115, 201, 145, .14);
+    --warn: #cca700;
+    --warn-soft: rgba(204, 167, 0, .15);
+    --danger: #f48771;
+    --danger-soft: rgba(244, 135, 113, .13);
+    --git-modified: #e2c08d;
+    --git-added: #81b88b;
+    --git-untracked: #73c991;
+    --git-deleted: #c74e39;
+    --git-renamed: #73c991;
+    --add: #81b88b;
+    --add-bg: rgba(155, 185, 85, .2);
+    --del: #f48771;
+    --del-bg: rgba(255, 0, 0, .2);
+    --code-bg: #181818;
+    --backdrop: rgba(0, 0, 0, .5);
+    --shadow: 0 1px 2px rgba(0, 0, 0, .3);
+    --shadow-lg: 0 0 8px 2px rgba(0, 0, 0, .36);
   }
 }
 
@@ -146,7 +164,7 @@ p { margin: 0 0 12px; }
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
   min-height: var(--tap); padding: 0 14px;
   border-radius: var(--radius-sm); border: 1px solid var(--border-strong);
-  background: var(--surface); color: var(--text);
+  background: var(--surface-2); color: var(--text);
   font-size: 14px; font-weight: 600; white-space: nowrap;
   touch-action: manipulation; user-select: none; -webkit-user-select: none;
   transition: background-color .15s, border-color .15s, color .15s, transform .08s;
@@ -171,12 +189,12 @@ p { margin: 0 0 12px; }
 .icon-btn:disabled { opacity: .4; cursor: default; }
 
 @media (hover: hover) {
-  .btn:hover:not(:disabled) { background: var(--surface-2); }
+  .btn:hover:not(:disabled) { background: var(--surface-3); }
   .btn.primary:hover:not(:disabled) { background: var(--accent-hover); }
   .btn.danger-solid:hover:not(:disabled) { background: var(--danger); filter: brightness(1.08); }
   .btn.ghost:hover:not(:disabled) { background: var(--accent-soft); }
   .btn.ghost.danger:hover:not(:disabled) { background: var(--danger-soft); }
-  .icon-btn:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
+  .icon-btn:hover:not(:disabled) { background: var(--hover); color: var(--text); }
   .icon-btn.danger:hover:not(:disabled) { background: var(--danger-soft); color: var(--danger); }
 }
 
@@ -184,7 +202,7 @@ input, textarea, select {
   width: 100%; min-height: var(--tap);
   padding: 8px 12px;
   border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
-  background: var(--surface); color: var(--text);
+  background: var(--input-bg); color: var(--text);
   font-size: 15px;
 }
 textarea { resize: vertical; min-height: 88px; line-height: 1.45; display: block; }
@@ -221,8 +239,8 @@ input:disabled, select:disabled { opacity: .6; cursor: default; }
 .tabs {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
   display: flex;
-  background: var(--surface);
-  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  background: var(--bg);
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
   -webkit-backdrop-filter: saturate(1.5) blur(16px);
   backdrop-filter: saturate(1.5) blur(16px);
   border-top: 1px solid var(--border);
@@ -254,7 +272,7 @@ input:disabled, select:disabled { opacity: .6; cursor: default; }
 /* Wide screens: both panes side by side, each scrolling on its own. */
 @media (min-width: 960px) {
   body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; }
-  .app-header { position: static; flex: none; background: var(--surface); }
+  .app-header { position: static; flex: none; background: var(--bg); }
   .bar { padding: 10px 20px; flex-wrap: nowrap; }
   .bar .picker { order: 0; flex-basis: auto; margin-left: 14px; width: min(420px, 34vw); }
   .bar .picker select { min-height: 34px; }
@@ -280,7 +298,7 @@ input:disabled, select:disabled { opacity: .6; cursor: default; }
 }
 .group-head .btn, .group-head .select, .group-head .icon-btn { text-transform: none; letter-spacing: 0; }
 .group-head .icon-btn { width: 34px; height: 34px; }
-.pill { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--surface-3); color: var(--text); font-size: 11px; letter-spacing: 0; }
+.pill { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--badge-bg); color: var(--badge-fg); font-size: 11px; letter-spacing: 0; }
 .sub-label { margin: 14px 4px 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .sub-label:first-child { margin-top: 0; }
 
@@ -363,7 +381,7 @@ input:disabled, select:disabled { opacity: .6; cursor: default; }
 .frame.top { background: var(--warn-soft); }
 .frame.top .fn { color: var(--warn); font-weight: 650; }
 @media (hover: hover) {
-  .frame:hover { background: var(--surface-2); }
+  .frame:hover { background: var(--hover); }
   .frame.top:hover { background: var(--warn-soft); filter: brightness(1.05); }
 }
 
@@ -410,10 +428,12 @@ input:disabled, select:disabled { opacity: .6; cursor: default; }
   background: var(--surface-2); color: var(--muted);
   font: 700 12px/1 var(--mono);
 }
-.st-M { color: var(--warn); background: var(--warn-soft); }
-.st-A, .st-U { color: var(--add); background: var(--add-bg); }
-.st-D { color: var(--del); background: var(--del-bg); }
-.st-R, .st-C, .st-T { color: var(--info); }
+/* The colors of VS Code's Git decorations. */
+.st-M { color: var(--git-modified); background: color-mix(in srgb, var(--git-modified) 15%, transparent); }
+.st-A { color: var(--git-added); background: color-mix(in srgb, var(--git-added) 15%, transparent); }
+.st-U { color: var(--git-untracked); background: color-mix(in srgb, var(--git-untracked) 15%, transparent); }
+.st-D { color: var(--git-deleted); background: color-mix(in srgb, var(--git-deleted) 15%, transparent); }
+.st-R, .st-C, .st-T { color: var(--git-renamed); background: color-mix(in srgb, var(--git-renamed) 15%, transparent); }
 .st-\! { color: var(--danger); background: var(--danger-soft); }
 .fname {
   flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px;
@@ -498,7 +518,7 @@ input:disabled, select:disabled { opacity: .6; cursor: default; }
 .vars .k { color: var(--accent-text); }
 .vars .v { word-break: break-all; }
 @media (hover: hover) {
-  .vars summary:hover { background: var(--surface-2); }
+  .vars summary:hover { background: var(--hover); }
 }
 
 /* Branches */
@@ -509,7 +529,7 @@ input:disabled, select:disabled { opacity: .6; cursor: default; }
 .branch-item.cur { color: var(--accent-text); }
 .branch-item.cur .ic { color: var(--accent-text); }
 @media (hover: hover) {
-  .branch-item:hover { background: var(--surface-2); }
+  .branch-item:hover { background: var(--hover); }
 }
 
 /* ---------- Toast ---------- */
@@ -519,11 +539,13 @@ input:disabled, select:disabled { opacity: .6; cursor: default; }
   bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 12px);
   display: none; align-items: center; gap: 10px;
   max-width: min(92vw, 520px); padding: 11px 16px;
-  border-radius: 14px; background: var(--text); color: var(--bg); box-shadow: var(--shadow-lg);
+  border-radius: 12px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); box-shadow: var(--shadow-lg);
   font-size: 14px; font-weight: 550; white-space: pre-wrap;
 }
 #toast.show { display: flex; animation: rise-toast .2s ease-out; }
-#toast.err { background: var(--danger); color: #fff; }
+#toast .ic { color: var(--ok); }
+#toast.err { border-color: var(--danger); }
+#toast.err .ic { color: var(--danger); }
 
 @keyframes blink { 50% { opacity: .35; } }
 @keyframes spin { to { transform: rotate(360deg); } }
