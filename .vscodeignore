@@ -6,7 +6,7 @@ out/test/**
 **/*.ts
 media/icon.svg
 media/app-icon.svg
-media/screenshot.png
+media/screenshot*.png
 tsconfig.json
 .gitignore
 node_modules/**

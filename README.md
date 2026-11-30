@@ -34,7 +34,18 @@ Changes show up on the page as they happen.
 **Every VS Code window**
 
 - One URL controls all VS Code windows on your computer. Pick the window at the top of the page; each entry shows
-  whether a session is running (▶) or paused (⏸), and how many changes it has.
+  whether a session is running or paused, and how many changes it has.
+
+**On any device**
+
+- On phones, a tab bar at the bottom and large touch targets keep everything within reach of your thumb. Add the page
+  to your home screen to open it like an app.
+- In desktop browsers, Run & Debug and Source Control sit side by side, and VS Code's debug keys work: F5 continues,
+  F6 pauses, F10 steps over, F11 steps into and Shift+F11 steps out. Ctrl+Enter (⌘+Enter on a Mac) commits, and ↑ and ↓
+  bring back expressions you evaluated.
+- Light and dark themes follow the device's setting.
+
+![Couch Remote in a desktop browser: Run & Debug with a paused session and its call stack, next to Source Control with staged and unstaged changes](media/screenshot-desktop.png)
 
 ## Installation
 

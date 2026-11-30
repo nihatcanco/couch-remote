@@ -3,7 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1e1e1e">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f6f5fb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#15141b" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-title" content="Couch Remote">
 <title>Couch Remote</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
@@ -13,50 +16,125 @@
 <script src="/app.js" defer></script>
 </head>
 <body>
-<header>
-  <div class="top"><img class="logo" src="/favicon.svg" alt="" width="22" height="22"><h1>Couch Remote</h1><span class="dot" id="dot" title="Connection"></span><button class="link hidden" id="reconnect" data-a="reconnect">Reconnect</button><button class="link" data-a="token">Token</button></div>
-  <select id="winSel" class="hidden" title="VS Code window"></select>
-  <nav>
-    <button data-tab="debug" class="on">Run &amp; Debug<span class="count hidden" id="dbgCount"></span></button>
-    <button data-tab="scm">Source Control<span class="count hidden" id="scmCount"></span></button>
-  </nav>
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.6v12.8c0 .8.9 1.3 1.6.8l10-6.4a1 1 0 0 0 0-1.6l-10-6.4C8.9 4.3 8 4.8 8 5.6z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-run" viewBox="0 0 24 24"><path d="M8 5.6v12.8c0 .8.9 1.3 1.6.8l10-6.4a1 1 0 0 0 0-1.6l-10-6.4C8.9 4.3 8 4.8 8 5.6z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor" stroke="none"/><rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-step-over" viewBox="0 0 24 24"><path d="M4 14a8 8 0 0 1 14.9-4"/><path d="M19.5 4.5V10H14"/><circle cx="12" cy="18.5" r="2" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-step-into" viewBox="0 0 24 24"><path d="M12 3.5v10"/><path d="M7.5 9.5 12 14l4.5-4.5"/><circle cx="12" cy="19.5" r="2" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-step-out" viewBox="0 0 24 24"><path d="M12 14.5V4"/><path d="M7.5 8.5 12 4l4.5 4.5"/><circle cx="12" cy="19.5" r="2" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-restart" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.3-5.4"/><path d="M4.5 3.8v4.4h4.4"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.2" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-discard" viewBox="0 0 24 24"><path d="M9.5 14.5 4.5 9.5l5-5"/><path d="M4.5 9.5h10a5 5 0 0 1 0 10H11"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="m6.5 6.5 11 11M17.5 6.5l-11 11"/></symbol>
+  <symbol id="i-fetch" viewBox="0 0 24 24"><path d="M7 17.5a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18 9a4 4 0 0 1 .5 8"/><path d="M12 11v9"/><path d="m8.8 16.8 3.2 3.2 3.2-3.2"/></symbol>
+  <symbol id="i-pull" viewBox="0 0 24 24"><path d="M12 4v12"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></symbol>
+  <symbol id="i-push" viewBox="0 0 24 24"><path d="M12 20V8"/><path d="m7 13 5-5 5 5"/><path d="M5 4h14"/></symbol>
+  <symbol id="i-branch" viewBox="0 0 24 24"><circle cx="6.5" cy="5.5" r="2.2"/><circle cx="6.5" cy="18.5" r="2.2"/><circle cx="17.5" cy="7.5" r="2.2"/><path d="M6.5 7.7v8.6"/><path d="M17.5 9.7c0 4.3-6.3 3.4-10 6.6"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4.5"/><path d="m11.2 11.8 8.3-8.3"/><path d="m16.5 6.5 2.5 2.5"/><path d="m14 9 2 2"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15"/><path d="M9.5 7V4.5h5V7"/><path d="m6.5 7 1 12.5h9l1-12.5"/></symbol>
+  <symbol id="i-debug" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 8.3v7.4c0 .5.5.8.9.5l5.6-3.7a.6.6 0 0 0 0-1l-5.6-3.7c-.4-.3-.9 0-.9.5z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-window" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12.5" rx="2"/><path d="M8.5 20.5h7M12 17v3.5"/></symbol>
+  <symbol id="i-repo" viewBox="0 0 24 24"><path d="M5 18.5V5.5A1.5 1.5 0 0 1 6.5 4H19v13H6.5A1.5 1.5 0 0 0 5 18.5zm0 0A1.5 1.5 0 0 0 6.5 20H19"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M5 12h13.5"/><path d="m13 6.5 5.5 5.5-5.5 5.5"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><circle cx="12" cy="7.8" r="1.1" fill="currentColor" stroke="none"/></symbol>
+</svg>
+
+<header class="app-header">
+  <div class="bar">
+    <img class="logo" src="/favicon.svg" alt="" width="26" height="26">
+    <h1>Couch Remote</h1>
+    <label class="select picker hidden" id="winPicker">
+      <svg class="ic lead" aria-hidden="true"><use href="#i-window"></use></svg>
+      <select id="winSel" aria-label="VS Code window"></select>
+      <svg class="ic chev" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+    </label>
+    <span class="spacer"></span>
+    <span class="conn" id="conn" data-state="connecting" role="status"><span class="dot"></span><span class="conn-text" id="connText">Connecting…</span></span>
+    <button class="icon-btn" type="button" data-a="token" title="Access token" aria-label="Access token"><svg class="ic" aria-hidden="true"><use href="#i-key"></use></svg></button>
+  </div>
+  <div class="banner hidden" id="banner" role="alert"><svg class="ic" aria-hidden="true"><use href="#i-info"></use></svg><span class="banner-text" id="bannerText"></span><button class="btn small" type="button" id="bannerAction"></button></div>
 </header>
 
-<main>
-  <div id="tab-debug">
-    <section>
-      <h2>Sessions<span class="sp"></span><button class="link hidden" id="clearEnded" data-a="clearEnded">Clear ended</button></h2>
-      <div id="sessions"></div>
-    </section>
-    <section>
-      <h2>Launch configurations</h2>
-      <div id="configs"></div>
-    </section>
-    <section>
-      <h2>Debug console<span class="sp"></span><button class="link" data-a="clearOut">Clear</button></h2>
-      <select id="outSession"></select>
-      <div class="gap"></div>
-      <pre id="output"></pre>
-      <form class="inline" id="evalForm">
-        <input id="evalInput" placeholder="Evaluate expression" autocomplete="off" autocapitalize="off" spellcheck="false">
-        <button class="primary">Eval</button>
-      </form>
-    </section>
-  </div>
+<main class="panes" id="panes" data-current="debug">
+  <section class="pane" id="tab-debug" aria-labelledby="debugTitle">
+    <div class="pane-inner">
+      <h2 class="pane-title" id="debugTitle"><svg class="ic" aria-hidden="true"><use href="#i-debug"></use></svg>Run &amp; Debug<span class="count hidden" data-count="debug"></span></h2>
+      <section class="group">
+        <h3 class="group-head"><span>Sessions</span><span class="sp"></span><button class="btn ghost small hidden" type="button" id="clearEnded" data-a="clearEnded">Clear ended</button></h3>
+        <div id="sessions"><div class="loading">Connecting to VS Code</div></div>
+      </section>
+      <section class="group">
+        <h3 class="group-head"><span>Launch configurations</span></h3>
+        <div id="configs"></div>
+      </section>
+      <section class="group">
+        <h3 class="group-head">
+          <span>Debug console</span><span class="sp"></span>
+          <label class="select compact"><select id="outSession" aria-label="Session"></select><svg class="ic chev" aria-hidden="true"><use href="#i-chevron-down"></use></svg></label>
+          <button class="icon-btn" type="button" data-a="clearOut" title="Clear console" aria-label="Clear console"><svg class="ic" aria-hidden="true"><use href="#i-trash"></use></svg></button>
+        </h3>
+        <pre id="output" tabindex="0" aria-label="Debug console output"></pre>
+        <form class="eval" id="evalForm">
+          <input id="evalInput" placeholder="Evaluate an expression" aria-label="Expression" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send">
+          <button class="btn primary" aria-label="Evaluate"><svg class="ic" aria-hidden="true"><use href="#i-send"></use></svg><span class="wide-only">Evaluate</span></button>
+        </form>
+      </section>
+    </div>
+  </section>
 
-  <div id="tab-scm" class="hidden">
-    <div id="scmError" class="empty hidden"></div>
-    <select id="repoSel" class="hidden"></select>
-    <div class="head" id="repoHead"></div>
-    <section>
-      <textarea id="msg" placeholder="Commit message"></textarea>
-      <div class="controls"><button class="primary" data-a="commit">Commit</button></div>
-    </section>
-    <div id="lists"></div>
-  </div>
+  <section class="pane" id="tab-scm" aria-labelledby="scmTitle">
+    <div class="pane-inner">
+      <h2 class="pane-title" id="scmTitle"><svg class="ic" aria-hidden="true"><use href="#i-branch"></use></svg>Source Control<span class="count hidden" data-count="scm"></span></h2>
+      <div id="scmError"><div class="loading">Connecting to VS Code</div></div>
+      <label class="select block hidden" id="repoPicker">
+        <svg class="ic lead" aria-hidden="true"><use href="#i-repo"></use></svg>
+        <select id="repoSel" aria-label="Repository"></select>
+        <svg class="ic chev" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+      </label>
+      <div id="repoBody" class="hidden">
+        <div id="repoHead" class="repo-head"></div>
+        <section class="group commit">
+          <textarea id="msg" rows="3" placeholder="Commit message" aria-label="Commit message"></textarea>
+          <div class="commit-row">
+            <button class="btn primary" type="button" id="commitBtn" data-a="commit"><svg class="ic" aria-hidden="true"><use href="#i-check"></use></svg><span id="commitLabel">Commit</span></button>
+            <span class="kbd-hint" id="commitHint"></span>
+          </div>
+        </section>
+        <div id="lists"></div>
+      </div>
+    </div>
+  </section>
 </main>
 
-<div id="modal"><div class="box"><div class="bar"><b id="modalTitle"></b><button class="small" data-a="closeModal">Close</button></div><div class="content" id="modalBody"></div></div></div>
-<div id="toast"></div>
+<nav class="tabs" role="tablist" aria-label="Sections">
+  <button type="button" role="tab" data-tab="debug" aria-selected="true" aria-controls="tab-debug"><span class="tab-icon"><svg class="ic" aria-hidden="true"><use href="#i-debug"></use></svg><span class="count hidden" data-count="debug"></span></span><span>Run &amp; Debug</span></button>
+  <button type="button" role="tab" data-tab="scm" aria-selected="false" aria-controls="tab-scm"><span class="tab-icon"><svg class="ic" aria-hidden="true"><use href="#i-branch"></use></svg><span class="count hidden" data-count="scm"></span></span><span>Source Control</span></button>
+</nav>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="sheet">
+    <div class="sheet-bar">
+      <div class="sheet-title"><b id="modalTitle"></b><span class="sub" id="modalSub"></span></div>
+      <button class="icon-btn" type="button" id="modalClose" data-a="closeModal" aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"></use></svg></button>
+    </div>
+    <div class="sheet-body" id="modalBody"></div>
+  </div>
+</div>
+
+<div class="modal dialog" id="dialog" role="alertdialog" aria-modal="true" aria-labelledby="dialogTitle">
+  <form class="dialog-card" id="dialogForm">
+    <h2 id="dialogTitle"></h2>
+    <div class="dialog-body" id="dialogBody"></div>
+    <div class="buttons"><button type="button" class="btn" id="dialogCancel">Cancel</button><button type="submit" class="btn primary" id="dialogOk">OK</button></div>
+  </form>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
 </body>
 </html>
