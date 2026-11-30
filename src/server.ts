@@ -5,7 +5,7 @@ import * as os from 'os';
 import * as path from 'path';
 
 /** Identifies our servers when probing a port. */
-export const APP_ID = 'vscode-remote-control';
+export const APP_ID = 'couch-remote';
 
 export type SendEvent = (event: string, data: unknown) => void;
 

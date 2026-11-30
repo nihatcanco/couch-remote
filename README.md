@@ -1,4 +1,4 @@
-# Remote Control for VS Code
+# Couch Remote
 
 Control **Run & Debug** and **Source Control** of a VS Code window from your phone, tablet or another computer.
 The extension runs a small HTTP server inside VS Code and serves a mobile-friendly web page. State changes are
@@ -33,14 +33,14 @@ pushed live to the page using Server-Sent Events.
 1. `npm install`, then `npm run compile`.
 2. Press <kbd>F5</kbd> in this folder to open an Extension Development Host, or build a `.vsix` with `npm run package` and
    install it with **Extensions: Install from VSIX…**.
-3. Open the **Remote Control** view in the Activity Bar (the phone icon) and click **Start Server**.
+3. Open the **Couch Remote** view in the Activity Bar (the phone icon) and click **Start Server**.
 4. Click **Show QR code** and scan it with your phone, or copy the URL. The device must be on the same network, or see
    *Access from outside your network*. The URL contains the access token after `#token=`. The page stores the token
    and removes it from the address bar.
 
-The status bar shows the server state and the number of connected clients. Click it to open the Remote Control view.
+The status bar shows the server state and the number of connected clients. Click it to open the Couch Remote view.
 
-## The Remote Control view
+## The Couch Remote view
 
 The view in the Activity Bar shows:
 
@@ -48,7 +48,7 @@ The view in the Activity Bar shows:
 - The addresses of this machine, with a QR code, **Copy URL** and **Open in Browser**. The QR code stays hidden until
   you click **Show QR code**, because it contains the token (useful when you share your screen).
 - The VS Code windows that are available through the server.
-- **Start with VS Code** (the `remoteControl.autoStart` setting), **Regenerate token**, **Settings** and **Show log**.
+- **Start with VS Code** (the `couchRemote.autoStart` setting), **Regenerate token**, **Settings** and **Show log**.
 
 ## Several VS Code windows
 
@@ -59,8 +59,8 @@ the web page shows a window picker:
   The hub forwards actions for that window to it.
 - A window that opens later joins within a few seconds.
 - If the hub window closes, another window takes over the port within a few seconds. The page reconnects by itself.
-- **Remote Control: Stop Server**, from any window, stops the server for all windows. No window takes over.
-- Set `remoteControl.joinRunningServer` to `false` in a workspace to keep that window out of the picker.
+- **Couch Remote: Stop Server**, from any window, stops the server for all windows. No window takes over.
+- Set `couchRemote.joinRunningServer` to `false` in a workspace to keep that window out of the picker.
 
 All windows use the same access token, so the URL stays the same.
 
@@ -70,32 +70,32 @@ Add `&tab=scm` to the URL to open the Source Control tab directly.
 
 | Setting | Default | Description |
 | --- | --- | --- |
-| `remoteControl.host` | `0.0.0.0` | Bind address. `0.0.0.0` allows other devices on the network. `127.0.0.1` allows only this machine. |
-| `remoteControl.port` | `7878` | Port of the server. |
-| `remoteControl.autoStart` | `false` | Start the server when VS Code starts. |
-| `remoteControl.joinRunningServer` | `true` | Make this window available through a server that another VS Code window already runs. |
+| `couchRemote.host` | `0.0.0.0` | Bind address. `0.0.0.0` allows other devices on the network. `127.0.0.1` allows only this machine. |
+| `couchRemote.port` | `7878` | Port of the server. |
+| `couchRemote.autoStart` | `false` | Start the server when VS Code starts. |
+| `couchRemote.joinRunningServer` | `true` | Make this window available through a server that another VS Code window already runs. |
 
-The environment variable `VSCODE_REMOTE_CONTROL_TOKEN` sets a fixed token instead of the stored one. This is
+The environment variable `COUCH_REMOTE_TOKEN` sets a fixed token instead of the stored one. This is
 useful for scripts and automated tests.
 
 ## Commands
 
-- **Remote Control: Start Server**
-- **Remote Control: Stop Server** (all windows)
-- **Remote Control: Show Connection URL**
-- **Remote Control: Regenerate Access Token**. This disconnects all connected clients. All windows switch to the new token.
+- **Couch Remote: Start Server**
+- **Couch Remote: Stop Server** (all windows)
+- **Couch Remote: Show Connection URL**
+- **Couch Remote: Regenerate Access Token**. This disconnects all connected clients. All windows switch to the new token.
 
 ## Security
 
 Anyone with the token can start your launch configurations, evaluate code in your debugger, discard changes and push.
 Treat the token like a password.
 
-- The server is off until you start it, unless you enable `remoteControl.autoStart`.
+- The server is off until you start it, unless you enable `couchRemote.autoStart`.
 - Every API call needs the token. The token is 192 random bits, stored in VS Code's secret storage.
 - Traffic is plain HTTP. On an untrusted network (public Wi-Fi), other devices can read the token and your code.
   Use one of the options below instead of exposing the port directly.
 - Regenerate the token if you think someone else has seen it.
-- The **Remote Control** output channel logs every action with the client's IP address.
+- The **Couch Remote** output channel logs every action with the client's IP address.
 
 ### Access from outside your network
 
@@ -157,7 +157,7 @@ curl -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
 - `src/debug.ts`: debug session tracking (a debug adapter tracker) and DAP requests.
 - `src/scm.ts`: wrapper around the built-in Git extension API, and diffs with the `git` CLI.
 - `src/gitTypes.ts`: the subset of the Git extension API types that the extension uses.
-- `src/panel.ts`, `media/panel.js`, `media/panel.css`: the Remote Control view in the Activity Bar.
+- `src/panel.ts`, `media/panel.js`, `media/panel.css`: the Couch Remote view in the Activity Bar.
 - `media/index.html`: the web UI for other devices (one file, no build step).
 - `media/vendor/qrcode.js`: [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 2.0.4 by Kazuhiko Arase, MIT license.
 
@@ -167,5 +167,5 @@ curl -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   user settings are not listed.
 - Breakpoints cannot be added or removed remotely yet.
 - Restarting a session that is not the active one stops it and starts it again with its resolved configuration.
-- Windows only join a hub on the same machine. With VS Code Remote (SSH, containers, WSL), the extension runs on the
+- Windows only join a hub on the same machine. With remote development (SSH, WSL or containers), the extension runs on the
   remote side, so windows on different hosts each need their own server.

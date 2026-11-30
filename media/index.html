@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1e1e1e">
-<title>VS Code Remote Control</title>
+<title>Couch Remote</title>
 <style>
   :root {
     --bg: #1e1e1e; --panel: #252526; --panel2: #2d2d30; --border: #3c3c3c;
@@ -85,7 +85,7 @@
 </head>
 <body>
 <header>
-  <div class="top"><span class="dot" id="dot" title="connection"></span><h1>VS Code Remote</h1><button class="link" data-a="token">Token</button></div>
+  <div class="top"><span class="dot" id="dot" title="connection"></span><h1>Couch Remote</h1><button class="link" data-a="token">Token</button></div>
   <select id="winSel" class="hidden" title="VS Code window"></select>
   <nav>
     <button data-tab="debug" class="on">Run &amp; Debug<span class="count hidden" id="dbgCount"></span></button>
@@ -162,7 +162,7 @@ function initToken() {
   if (!token) askToken();
 }
 function askToken() {
-  const t = prompt('Paste the access token.\nIn VS Code run "Remote Control: Show Connection URL" and copy a URL; the token follows #token=');
+  const t = prompt('Paste the access token.\nIn VS Code run "Couch Remote: Show Connection URL" and copy a URL; the token follows #token=');
   if (t) {
     token = t.trim().replace(/^.*#token=/, '');
     localStorage.setItem('rc-token', token);

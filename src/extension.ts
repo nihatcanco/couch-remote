@@ -8,14 +8,14 @@ import { PanelMessage, PanelProvider, PanelState } from './panel';
 import { Peer } from './peer';
 import { APP_ID, errorMessage, requestJson } from './server';
 
-const TOKEN_KEY = 'remoteControl.token';
+const TOKEN_KEY = 'couchRemote.token';
 /** How often a window without a role checks for a hub to join. */
 const PROBE_INTERVAL_MS = 3000;
 
 type Role = 'off' | 'hub' | 'peer';
 
 function settings() {
-  const config = vscode.workspace.getConfiguration('remoteControl');
+  const config = vscode.workspace.getConfiguration('couchRemote');
   return {
     host: config.get<string>('host', '0.0.0.0'),
     port: config.get<number>('port', 7878),
@@ -30,12 +30,12 @@ function hubHost(host: string): string {
 }
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
-  const log = vscode.window.createOutputChannel('Remote Control', { log: true });
+  const log = vscode.window.createOutputChannel('Couch Remote', { log: true });
   const local = new LocalWindow(log);
   context.subscriptions.push(log, local);
 
   // A fixed token from the environment (for scripted or headless use) takes precedence over the stored one.
-  const envToken = process.env.VSCODE_REMOTE_CONTROL_TOKEN?.trim();
+  const envToken = process.env.COUCH_REMOTE_TOKEN?.trim();
   let token = envToken || (await context.secrets.get(TOKEN_KEY));
   if (!token) {
     token = newToken();
@@ -79,13 +79,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       const clients = hub.clientCount;
       const windows = hub.windowCount;
       status.text = `$(broadcast) Remote :${port}${clients ? ` (${clients})` : ''}`;
-      status.tooltip = `Remote Control server runs in this window: ${clients} client(s), ${windows} VS Code window(s).`;
+      status.tooltip = `Couch Remote server runs in this window: ${clients} client(s), ${windows} VS Code window(s).`;
     } else if (role === 'peer') {
       status.text = '$(broadcast) Remote';
-      status.tooltip = `This window is available through the Remote Control server on port ${port}, which runs in another VS Code window.`;
+      status.tooltip = `This window is available through the Couch Remote server on port ${port}, which runs in another VS Code window.`;
     } else {
       status.text = '$(circle-slash) Remote';
-      status.tooltip = 'Remote Control is stopped.';
+      status.tooltip = 'Couch Remote is stopped.';
     }
   }
 
@@ -113,7 +113,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         break;
       case 'copy':
         await vscode.env.clipboard.writeText(message.url);
-        void vscode.window.showInformationMessage('Remote Control URL copied. It contains the access token: keep it private.');
+        void vscode.window.showInformationMessage('Couch Remote URL copied. It contains the access token: keep it private.');
         break;
       case 'open':
         await vscode.env.openExternal(vscode.Uri.parse(message.url, true));
@@ -130,14 +130,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         break;
       }
       case 'settings':
-        await vscode.commands.executeCommand('workbench.action.openSettings', 'remoteControl.');
+        await vscode.commands.executeCommand('workbench.action.openSettings', 'couchRemote.');
         break;
       case 'log':
         log.show();
         break;
       case 'autoStart':
         await vscode.workspace
-          .getConfiguration('remoteControl')
+          .getConfiguration('couchRemote')
           .update('autoStart', message.value, vscode.ConfigurationTarget.Global);
         break;
     }
@@ -190,10 +190,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
   function reportPortConflict(): void {
     wantRunning = false;
-    lastError = `Port ${settings().port} is used by another program. Change the remoteControl.port setting.`;
+    lastError = `Port ${settings().port} is used by another program. Change the couchRemote.port setting.`;
     if (!reportedPortConflict) {
       reportedPortConflict = true;
-      void vscode.window.showErrorMessage(`Remote Control: ${lastError}`);
+      void vscode.window.showErrorMessage(`Couch Remote: ${lastError}`);
     }
     updateStatus();
   }
@@ -215,7 +215,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       }
       wantRunning = false;
       lastError = `Could not start: ${errorMessage(err)}`;
-      void vscode.window.showErrorMessage(`Remote Control: ${lastError}`);
+      void vscode.window.showErrorMessage(`Couch Remote: ${lastError}`);
       updateStatus();
       return;
     }
@@ -347,7 +347,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     }));
     items.push({ label: '$(circle-slash) Stop server (all windows)', detail: undefined });
     const picked = await vscode.window.showQuickPick(items, {
-      title: 'Remote Control: open one of these URLs on your other device',
+      title: 'Couch Remote: open one of these URLs on your other device',
       placeHolder: 'Select a URL to copy it (it includes the access token)',
     });
     if (!picked) {
@@ -358,7 +358,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       return;
     }
     await vscode.env.clipboard.writeText(picked.detail);
-    void vscode.window.showInformationMessage('Remote Control URL copied. It contains the access token: keep it private.');
+    void vscode.window.showInformationMessage('Couch Remote URL copied. It contains the access token: keep it private.');
   }
 
   const probeTimer = setInterval(() => void run(tick), PROBE_INTERVAL_MS);
@@ -367,14 +367,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     { dispose: () => clearInterval(probeTimer) },
     // Closing this window: a hub leaves its port to the other windows, a peer says goodbye.
     { dispose: () => void leave(false) },
-    vscode.commands.registerCommand('remoteControl.start', async () => {
+    vscode.commands.registerCommand('couchRemote.start', async () => {
       if (await start()) {
         await showUrl();
       }
     }),
-    vscode.commands.registerCommand('remoteControl.stop', () => run(stopAll)),
-    vscode.commands.registerCommand('remoteControl.showUrl', showUrl),
-    vscode.commands.registerCommand('remoteControl.regenerateToken', async () => {
+    vscode.commands.registerCommand('couchRemote.stop', () => run(stopAll)),
+    vscode.commands.registerCommand('couchRemote.showUrl', showUrl),
+    vscode.commands.registerCommand('couchRemote.regenerateToken', async () => {
       await regenerateToken();
       if (role !== 'off') {
         await showUrl();
@@ -392,10 +392,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       }
     }),
     vscode.workspace.onDidChangeConfiguration((e) => {
-      if (e.affectsConfiguration('remoteControl')) {
+      if (e.affectsConfiguration('couchRemote')) {
         updateStatus();
       }
-      if (e.affectsConfiguration('remoteControl.host') || e.affectsConfiguration('remoteControl.port')) {
+      if (e.affectsConfiguration('couchRemote.host') || e.affectsConfiguration('couchRemote.port')) {
         void run(async () => {
           const wasRunning = wantRunning || role === 'hub';
           await leave(true);

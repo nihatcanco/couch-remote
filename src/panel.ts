@@ -22,9 +22,9 @@ export type PanelMessage =
   | { type: 'log' }
   | { type: 'autoStart'; value: boolean };
 
-/** The Remote Control view in the activity bar. */
+/** The Couch Remote view in the activity bar. */
 export class PanelProvider implements vscode.WebviewViewProvider {
-  static readonly viewId = 'remoteControl.panel';
+  static readonly viewId = 'couchRemote.panel';
   private view?: vscode.WebviewView;
 
   constructor(
