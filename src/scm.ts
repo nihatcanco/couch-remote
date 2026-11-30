@@ -1,5 +1,4 @@
 import { execFile } from 'child_process';
-import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import type { API, Change, GitExtension, Repository } from './gitTypes';
@@ -184,7 +183,8 @@ export class ScmController implements vscode.Disposable {
     if (group === 'staged') {
       args = ['diff', '--no-color', '--cached', '--', rel];
     } else if (untracked) {
-      args = ['diff', '--no-color', '--no-index', '--', os.devNull, rel];
+      // Git treats /dev/null as an empty file on every platform, Windows included (os.devNull is not).
+      args = ['diff', '--no-color', '--no-index', '--', '/dev/null', rel];
     } else if (group === 'merge') {
       args = ['diff', '--no-color', 'HEAD', '--', rel];
     } else {
@@ -225,7 +225,8 @@ function describe(repo: Repository) {
   const head = repo.state.HEAD;
   const map = (c: Change) => ({
     path: c.uri.fsPath,
-    rel: path.relative(root, c.uri.fsPath) || path.basename(c.uri.fsPath),
+    // The web page splits folders on "/".
+    rel: (path.relative(root, c.uri.fsPath) || path.basename(c.uri.fsPath)).split(path.sep).join('/'),
     status: STATUS[c.status]?.[0] ?? '?',
     label: STATUS[c.status]?.[1] ?? 'Unknown',
   });

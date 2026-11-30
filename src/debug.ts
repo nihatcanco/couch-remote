@@ -25,6 +25,8 @@ interface Tracked {
   description?: string;
   frames: Frame[];
   output: OutputLine[];
+  /** Characters of text in `output`. */
+  outputChars: number;
   endedAt?: number;
 }
 
@@ -38,6 +40,9 @@ interface LaunchEntry {
 }
 
 const MAX_OUTPUT_PER_SESSION = 1000;
+/** Keeps the buffered console output of a session, and the updates between windows, to a sensible size. */
+const MAX_OUTPUT_CHARS_PER_SESSION = 200_000;
+const MAX_LINE_CHARS = 10_000;
 const MAX_ENDED_SESSIONS = 3;
 /** DAP requests after which the debuggee is running again. */
 const RESUME_REQUESTS = new Set(['continue', 'next', 'stepIn', 'stepOut', 'stepBack', 'reverseContinue', 'goto', 'restartFrame']);
@@ -162,8 +167,8 @@ export class DebugController implements vscode.Disposable {
     });
     return {
       result: String(response?.result ?? ''),
-      type: response?.type,
-      ref: Number(response?.variablesReference ?? 0),
+      type: typeof response?.type === 'string' ? response.type : undefined,
+      ref: toInt(response?.variablesReference),
     };
   }
 
@@ -171,8 +176,8 @@ export class DebugController implements vscode.Disposable {
     const t = this.get(sessionId);
     const response = await t.session.customRequest('scopes', { frameId });
     return (response?.scopes ?? []).map((s: { name: string; variablesReference: number; expensive?: boolean }) => ({
-      name: s.name,
-      ref: s.variablesReference,
+      name: String(s.name),
+      ref: toInt(s.variablesReference),
       expensive: !!s.expensive,
     }));
   }
@@ -182,10 +187,10 @@ export class DebugController implements vscode.Disposable {
     const response = await t.session.customRequest('variables', { variablesReference: ref });
     return (response?.variables ?? []).map(
       (v: { name: string; value: string; type?: string; variablesReference: number }) => ({
-        name: v.name,
-        value: v.value,
-        type: v.type,
-        ref: v.variablesReference,
+        name: String(v.name),
+        value: String(v.value),
+        type: typeof v.type === 'string' ? v.type : undefined,
+        ref: toInt(v.variablesReference),
       }),
     );
   }
@@ -253,7 +258,7 @@ export class DebugController implements vscode.Disposable {
   private track(session: vscode.DebugSession): Tracked {
     let t = this.sessions.get(session.id);
     if (!t) {
-      t = { session, state: 'running', frames: [], output: [] };
+      t = { session, state: 'running', frames: [], output: [], outputChars: 0 };
       this.sessions.set(session.id, t);
     }
     return t;
@@ -309,10 +314,12 @@ export class DebugController implements vscode.Disposable {
     if (category === 'telemetry' || typeof body.output !== 'string') {
       return;
     }
-    const line: OutputLine = { sessionId: t.session.id, category, text: body.output };
+    const text = body.output.length > MAX_LINE_CHARS ? `${body.output.slice(0, MAX_LINE_CHARS)}… (truncated)\n` : body.output;
+    const line: OutputLine = { sessionId: t.session.id, category, text };
     t.output.push(line);
-    if (t.output.length > MAX_OUTPUT_PER_SESSION) {
-      t.output.splice(0, t.output.length - MAX_OUTPUT_PER_SESSION);
+    t.outputChars += text.length;
+    while (t.output.length > MAX_OUTPUT_PER_SESSION || t.outputChars > MAX_OUTPUT_CHARS_PER_SESSION) {
+      t.outputChars -= t.output.shift()!.text.length;
     }
     this.outputEmitter.fire(line);
   }
@@ -334,12 +341,12 @@ export class DebugController implements vscode.Disposable {
       const response = await t.session.customRequest('stackTrace', { threadId: t.threadId, startFrame: 0, levels: 30 });
       return (response?.stackFrames ?? []).map(
         (f: { id: number; name: string; line: number; column: number; source?: { name?: string; path?: string } }) => ({
-          id: f.id,
-          name: f.name,
+          id: toInt(f.id),
+          name: String(f.name),
           path: f.source?.path,
           source: f.source?.name ?? f.source?.path,
-          line: f.line,
-          column: f.column,
+          line: toInt(f.line),
+          column: toInt(f.column),
         }),
       );
     } catch {
@@ -389,4 +396,20 @@ export class DebugController implements vscode.Disposable {
   private changed(): void {
     this.changeEmitter.fire();
   }
+}
+
+/** The newest lines, at most `maxLines` of them with at most `maxChars` characters of text in all. */
+export function newestLines(lines: OutputLine[], maxLines: number, maxChars: number): OutputLine[] {
+  let start = lines.length;
+  let chars = 0;
+  while (start > 0 && lines.length - start < maxLines && chars + lines[start - 1].text.length <= maxChars) {
+    start--;
+    chars += lines[start].text.length;
+  }
+  return start === 0 ? lines : lines.slice(start);
+}
+
+function toInt(v: unknown): number {
+  const n = Number(v);
+  return Number.isSafeInteger(n) ? n : 0;
 }

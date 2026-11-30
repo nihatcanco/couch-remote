@@ -1,17 +1,21 @@
 import * as vscode from 'vscode';
-import { OutputLine } from './debug';
+import { OutputLine, newestLines } from './debug';
 import type { HubStatus } from './hub';
 import { LocalWindow, obj, str } from './local';
-import { APP_ID, HttpServer, requestJson } from './server';
+import { Endpoint, HttpError, HttpServer, callWindow, errorMessage } from './server';
 
 const HEARTBEAT_MS = 3000;
 /** Consecutive failed updates after which the hub is treated as gone. */
 const MAX_FAILURES = 2;
 const MAX_PENDING_OUTPUT = 3000;
+/** Keeps every update well below the hub's request size limit. */
+const MAX_UPDATE_OUTPUT_CHARS = 1_500_000;
 
 export interface PeerHooks {
-  /** The hub stopped answering. */
+  /** The hub stopped answering: its window went away without stopping the server. */
   onLost(): void;
+  /** The hub answered but did not take an update, for example while the access token changes. */
+  onRejected(reason: string): void;
   /** The hub asked this window to stop (the server was stopped). */
   onStopRequested(): void;
   /** The hub reported a new client or window count. */
@@ -21,6 +25,9 @@ export interface PeerHooks {
 /**
  * A window that joined the hub run by another VS Code window. It pushes its state to the hub
  * and runs a server on 127.0.0.1 only, so the hub can forward actions to it.
+ *
+ * Every message between the two is sealed with the access token (see WindowLink): a program that
+ * pretends to be the hub learns neither the token nor this window's state.
  */
 export class Peer {
   private readonly server: HttpServer;
@@ -40,17 +47,13 @@ export class Peer {
 
   constructor(
     private readonly local: LocalWindow,
-    private readonly getToken: () => string,
-    private readonly hubHost: string,
-    private readonly hubPort: number,
+    getToken: () => string,
+    private readonly hub: Endpoint,
     private readonly hooks: PeerHooks,
   ) {
     this.server = new HttpServer({
       getToken,
-      publicRoutes: {
-        'GET /api/hello': () => ({ app: APP_ID, role: 'peer' }),
-      },
-      routes: {
+      windowRoutes: {
         'POST /api/rpc': ({ body }) => this.local.call(str(body.method), obj(body.params), str(body.remote) || 'hub'),
         'POST /api/control/stop': () => {
           setImmediate(() => this.hooks.onStopRequested());
@@ -88,16 +91,14 @@ export class Peer {
     vscode.Disposable.from(...this.subscriptions).dispose();
     this.subscriptions.length = 0;
     if (leave) {
-      await requestJson(this.hubHost, this.hubPort, '/api/peer/leave', this.getToken(), { id: this.local.id }, 1500).catch(
-        () => undefined,
-      );
+      await callWindow(this.hub, '/api/peer/leave', this.server.link, { id: this.local.id }, 1500).catch(() => undefined);
     }
     await this.server.close();
   }
 
   /** Asks the hub to stop the server for every window. */
   requestStopAll(): Promise<unknown> {
-    return requestJson(this.hubHost, this.hubPort, '/api/peer/stopAll', this.getToken(), {}, 3000);
+    return callWindow(this.hub, '/api/peer/stopAll', this.server.link, {}, 3000);
   }
 
   private schedulePush(): void {
@@ -136,16 +137,16 @@ export class Peer {
       body.state = this.local.snapshot();
     }
     // The backlog already contains everything still pending.
-    const output = full ? [] : this.pendingOutput;
+    const output = full ? [] : newestLines(this.pendingOutput, MAX_PENDING_OUTPUT, MAX_UPDATE_OUTPUT_CHARS);
     if (full) {
-      body.backlog = this.local.outputBacklog();
+      body.backlog = newestLines(this.local.outputBacklog(), MAX_PENDING_OUTPUT, MAX_UPDATE_OUTPUT_CHARS);
     } else if (output.length) {
       body.output = output;
     }
     this.stateDirty = false;
     this.pendingOutput = [];
     try {
-      const res = (await requestJson(this.hubHost, this.hubPort, '/api/peer/update', this.getToken(), body)) as {
+      const res = (await callWindow(this.hub, '/api/peer/update', this.server.link, body)) as {
         needFull?: boolean;
         status?: HubStatus;
       } | null;
@@ -163,10 +164,15 @@ export class Peer {
     } catch (err) {
       this.stateDirty ||= sendState;
       this.pendingOutput = output.concat(this.pendingOutput).slice(-MAX_PENDING_OUTPUT);
-      this.failures++;
-      if (this.failures >= MAX_FAILURES && !this.stopped) {
-        this.stopped = true;
-        setImmediate(() => this.hooks.onLost());
+      if (!this.stopped) {
+        if (err instanceof HttpError) {
+          // The hub runs, but did not take the update. Leave; the window joins again with a full update.
+          this.stopped = true;
+          setImmediate(() => this.hooks.onRejected(errorMessage(err)));
+        } else if (++this.failures >= MAX_FAILURES) {
+          this.stopped = true;
+          setImmediate(() => this.hooks.onLost());
+        }
       }
       throw err;
     }

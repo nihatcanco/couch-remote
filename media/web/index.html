@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1e1e1e">
+<title>Couch Remote</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/app.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<header>
+  <div class="top"><img class="logo" src="/favicon.svg" alt="" width="22" height="22"><h1>Couch Remote</h1><span class="dot" id="dot" title="Connection"></span><button class="link" data-a="token">Token</button></div>
+  <select id="winSel" class="hidden" title="VS Code window"></select>
+  <nav>
+    <button data-tab="debug" class="on">Run &amp; Debug<span class="count hidden" id="dbgCount"></span></button>
+    <button data-tab="scm">Source Control<span class="count hidden" id="scmCount"></span></button>
+  </nav>
+</header>
+
+<main>
+  <div id="tab-debug">
+    <section>
+      <h2>Sessions<span class="sp"></span><button class="link hidden" id="clearEnded" data-a="clearEnded">Clear ended</button></h2>
+      <div id="sessions"></div>
+    </section>
+    <section>
+      <h2>Launch configurations</h2>
+      <div id="configs"></div>
+    </section>
+    <section>
+      <h2>Debug console<span class="sp"></span><button class="link" data-a="clearOut">Clear</button></h2>
+      <select id="outSession"></select>
+      <div class="gap"></div>
+      <pre id="output"></pre>
+      <form class="inline" id="evalForm">
+        <input id="evalInput" placeholder="Evaluate expression" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <button class="primary">Eval</button>
+      </form>
+    </section>
+  </div>
+
+  <div id="tab-scm" class="hidden">
+    <div id="scmError" class="empty hidden"></div>
+    <select id="repoSel" class="hidden"></select>
+    <div class="head" id="repoHead"></div>
+    <section>
+      <textarea id="msg" placeholder="Commit message"></textarea>
+      <div class="controls"><button class="primary" data-a="commit">Commit</button></div>
+    </section>
+    <div id="lists"></div>
+  </div>
+</main>
+
+<div id="modal"><div class="box"><div class="bar"><b id="modalTitle"></b><button class="small" data-a="closeModal">Close</button></div><div class="content" id="modalBody"></div></div></div>
+<div id="toast"></div>
+</body>
+</html>

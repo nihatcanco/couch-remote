@@ -13,6 +13,16 @@
     "SCM Providers",
     "Other"
   ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "Couch Remote starts the workspace's launch configurations and runs Git commands, which Restricted Mode does not allow."
+    },
+    "virtualWorkspaces": {
+      "supported": false,
+      "description": "Couch Remote needs the workspace's files on disk for Git diffs and launch configurations."
+    }
+  },
   "main": "./out/extension.js",
   "activationEvents": [
     "onStartupFinished"
@@ -64,31 +74,37 @@
         "couchRemote.host": {
           "type": "string",
           "default": "0.0.0.0",
-          "description": "Address the server binds to. Use 0.0.0.0 to allow other devices on your network, or 127.0.0.1 to allow only this machine (for example behind an SSH tunnel)."
+          "scope": "machine",
+          "markdownDescription": "Address the server binds to. `0.0.0.0` lets other devices on your network connect; `127.0.0.1` allows only this machine (for example behind an SSH tunnel). Only read from user or remote settings, so a workspace cannot change it."
         },
         "couchRemote.port": {
           "type": "number",
           "default": 7878,
-          "description": "Port the server listens on."
+          "minimum": 1,
+          "maximum": 65535,
+          "scope": "machine",
+          "description": "Port the server listens on. Only read from user or remote settings."
         },
         "couchRemote.autoStart": {
           "type": "boolean",
           "default": false,
-          "description": "Start the server automatically when VS Code starts."
+          "scope": "machine",
+          "description": "Start the server when VS Code starts. Only read from user or remote settings, so opening a workspace cannot start it."
         },
         "couchRemote.joinRunningServer": {
           "type": "boolean",
           "default": true,
-          "description": "Make this window available through a Couch Remote server that another VS Code window already runs. The web page then lets you pick the window."
+          "markdownDescription": "Make this window available through a Couch Remote server that another VS Code window already runs; the web page then lets you pick the window. Set it to `false` in a workspace's settings to keep that window out."
         }
       }
     }
   },
   "scripts": {
-    "compile": "tsc -p .",
-    "watch": "tsc -watch -p .",
     "vscode:prepublish": "npm run compile",
-    "package": "npx --yes @vscode/vsce package --allow-missing-repository"
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "test": "npm run compile && node --test \"out/test/**/*.test.js\"",
+    "package": "vsce package"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",

@@ -1,11 +1,12 @@
 import * as vscode from 'vscode';
-import { OutputLine } from './debug';
+import { OutputLine, newestLines } from './debug';
 import { LocalWindow, WindowInfo, WindowSnapshot, obj, str } from './local';
-import { APP_ID, HttpError, HttpServer, RequestContext, requestJson } from './server';
+import { APP_ID, HttpError, HttpServer, RequestContext, callWindow } from './server';
 
 /** A peer that sent nothing for this long is treated as gone. */
 const PEER_TIMEOUT_MS = 10_000;
 const MAX_PEER_OUTPUT = 3000;
+const MAX_PEER_OUTPUT_CHARS = 2_000_000;
 /** Pull, push and starting a debug session can take a while. */
 const FORWARD_TIMEOUT_MS = 120_000;
 
@@ -47,20 +48,23 @@ export class Hub {
 
   constructor(
     private readonly local: LocalWindow,
-    private readonly getToken: () => string,
-    mediaDir: string,
+    getToken: () => string,
+    webRoot: string,
     private readonly log: vscode.LogOutputChannel,
     private readonly hooks: HubHooks,
   ) {
     this.server = new HttpServer({
       getToken,
-      mediaDir,
+      webRoot,
       publicRoutes: {
         'GET /api/hello': () => ({ app: APP_ID, role: 'hub' }),
       },
       routes: {
         'GET /api/state': () => this.state(),
         'POST /api/rpc': (ctx) => this.rpc(ctx),
+      },
+      // Only other VS Code windows can call these: their requests are sealed with the token.
+      windowRoutes: {
         'POST /api/peer/update': (ctx) => this.peerUpdate(requireLocal(ctx)),
         'POST /api/peer/leave': (ctx) => this.peerLeave(requireLocal(ctx)),
         'POST /api/peer/stopAll': (ctx) => {
@@ -95,13 +99,15 @@ export class Hub {
     return { clients: this.server.clientCount, windows };
   }
 
-  async start(host: string, port: number): Promise<void> {
-    await this.server.listen(host, port);
+  /** Resolves with the port actually bound. */
+  async start(host: string, port: number): Promise<number> {
+    const bound = await this.server.listen(host, port);
     this.subscriptions.push(
       this.local.onDidChange(() => this.scheduleState()),
       this.local.onOutput((line) => this.queueOutput([{ ...line, windowId: this.local.id }])),
     );
     this.sweepTimer = setInterval(() => this.sweep(), 2000);
+    return bound;
   }
 
   /** Stops the server. With `notifyPeers`, the other windows are told to stop too instead of taking over. */
@@ -112,9 +118,8 @@ export class Hub {
     vscode.Disposable.from(...this.subscriptions).dispose();
     this.subscriptions.length = 0;
     if (notifyPeers) {
-      const token = this.getToken();
       await Promise.allSettled(
-        [...this.peers.values()].map((p) => requestJson('127.0.0.1', p.port, '/api/control/stop', token, {}, 2000)),
+        [...this.peers.values()].map((p) => callWindow(peerEndpoint(p), '/api/control/stop', this.server.link, {}, 2000)),
       );
     }
     this.peers.clear();
@@ -155,13 +160,13 @@ export class Hub {
     if (!peer) {
       throw new HttpError(404, 'That VS Code window is no longer connected');
     }
-    return requestJson('127.0.0.1', peer.port, '/api/rpc', this.getToken(), { method, params, remote }, FORWARD_TIMEOUT_MS);
+    return callWindow(peerEndpoint(peer), '/api/rpc', this.server.link, { method, params, remote }, FORWARD_TIMEOUT_MS);
   }
 
   private peerUpdate(body: Record<string, unknown>) {
     const id = str(body.id);
     const port = Number(body.port);
-    if (!id || !Number.isInteger(port) || port <= 0) {
+    if (!id || !Number.isInteger(port) || port <= 0 || port > 65535) {
       throw new HttpError(400, 'Invalid peer update');
     }
     const info: WindowInfo = {
@@ -193,14 +198,11 @@ export class Hub {
       changed = true;
     }
     if (Array.isArray(body.backlog)) {
-      peer.output = (body.backlog as OutputLine[]).slice(-MAX_PEER_OUTPUT);
+      peer.output = newestLines(outputLines(body.backlog), MAX_PEER_OUTPUT, MAX_PEER_OUTPUT_CHARS);
     }
     if (Array.isArray(body.output) && body.output.length) {
-      const lines = body.output as OutputLine[];
-      peer.output.push(...lines);
-      if (peer.output.length > MAX_PEER_OUTPUT) {
-        peer.output.splice(0, peer.output.length - MAX_PEER_OUTPUT);
-      }
+      const lines = outputLines(body.output);
+      peer.output = newestLines(peer.output.concat(lines), MAX_PEER_OUTPUT, MAX_PEER_OUTPUT_CHARS);
       this.queueOutput(lines.map((l) => ({ ...l, windowId: id })));
     }
     if (changed) {
@@ -261,4 +263,19 @@ function requireLocal(ctx: RequestContext): Record<string, unknown> {
     throw new HttpError(403, 'Forbidden');
   }
   return ctx.body;
+}
+
+/** Peers only listen on 127.0.0.1. */
+function peerEndpoint(peer: PeerEntry) {
+  return { host: '127.0.0.1', port: peer.port };
+}
+
+function outputLines(lines: unknown[]): OutputLine[] {
+  return lines.filter(
+    (l): l is OutputLine =>
+      !!l &&
+      typeof (l as OutputLine).sessionId === 'string' &&
+      typeof (l as OutputLine).category === 'string' &&
+      typeof (l as OutputLine).text === 'string',
+  );
 }

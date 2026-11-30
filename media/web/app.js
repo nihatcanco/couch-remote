@@ -1,136 +1,4 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1e1e1e">
-<title>Couch Remote</title>
-<style>
-  :root {
-    --bg: #1e1e1e; --panel: #252526; --panel2: #2d2d30; --border: #3c3c3c;
-    --fg: #d4d4d4; --dim: #8b8b8b; --accent: #0e639c; --accent2: #1177bb;
-    --ok: #4ec9b0; --warn: #d7ba7d; --err: #f48771; --add: #81b88b; --del: #c74e39;
-  }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-  body { padding-bottom: env(safe-area-inset-bottom); }
-  header { position: sticky; top: 0; z-index: 5; background: var(--panel); border-bottom: 1px solid var(--border); padding: 8px 12px 0; padding-top: max(8px, env(safe-area-inset-top)); }
-  .top { display: flex; align-items: center; gap: 8px; }
-  .top h1 { font-size: 16px; margin: 0; flex: 1; }
-  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--dim); }
-  .dot.ok { background: var(--ok); } .dot.down { background: var(--err); } .dot.auth { background: var(--warn); }
-  #winSel { margin-top: 8px; padding: 6px 8px; font-size: 14px; }
-  nav { display: flex; gap: 4px; margin-top: 8px; }
-  nav button { flex: 1; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--dim); padding: 8px; font-size: 15px; border-radius: 0; }
-  nav button.on { color: var(--fg); border-bottom-color: var(--accent2); }
-  .count { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: #fff; font-size: 12px; margin-left: 4px; }
-  main { padding: 12px; max-width: 900px; margin: 0 auto; }
-  section { margin-bottom: 18px; }
-  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); margin: 0 0 6px; display: flex; align-items: center; gap: 6px; }
-  h2 .sp { flex: 1; }
-  .card { min-width: 0; overflow-wrap: anywhere; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin-bottom: 8px; }
-  .card.stopped { border-color: var(--warn); }
-  .card.ended { opacity: .6; }
-  .card.child { margin-left: 16px; }
-  .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .grow { flex: 1; min-width: 0; }
-  .muted { color: var(--dim); font-size: 13px; }
-  .badge { font-size: 12px; padding: 1px 7px; border-radius: 9px; background: var(--panel2); border: 1px solid var(--border); }
-  .badge.stopped { color: var(--warn); border-color: var(--warn); }
-  .badge.running { color: var(--ok); border-color: var(--ok); }
-  button { background: var(--panel2); color: var(--fg); border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; font-size: 14px; cursor: pointer; touch-action: manipulation; }
-  button:active { background: var(--border); }
-  button:disabled { opacity: .45; }
-  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-  button.danger { color: var(--err); }
-  button.small { padding: 4px 9px; font-size: 13px; }
-  button.link { background: none; border: 0; padding: 4px 6px; color: var(--accent2); }
-  .controls { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
-  .controls button { flex: 1 1 auto; min-width: 48px; }
-  .frames { list-style: none; margin: 8px 0 0; padding: 0; font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; }
-  .frames li { padding: 6px 4px; border-top: 1px solid var(--border); cursor: pointer; overflow-wrap: anywhere; }
-  .frames li:first-child { color: var(--warn); }
-  .cfg { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 6px; }
-  pre { margin: 0; white-space: pre-wrap; word-break: break-word; font: 12.5px/1.45 ui-monospace, Menlo, monospace; }
-  #output { background: #111; border: 1px solid var(--border); border-radius: 8px; padding: 8px; height: 40vh; overflow: auto; }
-  .o-stderr, .o-error { color: var(--err); } .o-console { color: var(--dim); } .o-eval { color: #9cdcfe; } .o-important { color: var(--warn); }
-  input, textarea, select { width: 100%; background: #111; color: var(--fg); border: 1px solid var(--border); border-radius: 6px; padding: 8px; font: inherit; }
-  textarea { resize: vertical; min-height: 64px; }
-  form.inline { display: flex; gap: 6px; margin-top: 6px; }
-  .file { display: flex; align-items: center; gap: 8px; padding: 7px 4px; border-bottom: 1px solid var(--border); }
-  .file .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
-  .file .dir { color: var(--dim); font-size: 12px; margin-left: 6px; }
-  .st { width: 18px; text-align: center; font-weight: 600; font-family: ui-monospace, Menlo, monospace; }
-  .st-M { color: var(--warn); } .st-A, .st-U { color: var(--add); } .st-D { color: var(--del); } .st-R, .st-C, .st-T { color: #9cdcfe; } .st-\! { color: var(--err); }
-  .head { margin: 10px 0 14px; }
-  .empty { color: var(--dim); font-size: 13px; padding: 6px 0; }
-  #modal { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: none; z-index: 20; }
-  #modal.open { display: flex; }
-  #modal .box { background: var(--panel); margin: auto; width: min(900px, 100%); height: 100%; max-height: 100%; display: flex; flex-direction: column; }
-  @media (min-width: 700px) { #modal .box { height: 85vh; border-radius: 10px; border: 1px solid var(--border); } }
-  #modal .bar { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--border); padding-top: max(10px, env(safe-area-inset-top)); }
-  #modal .bar b { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #modal .content { overflow: auto; padding: 10px 12px; flex: 1; }
-  .d-add { color: var(--add); background: rgba(129,184,139,.08); } .d-del { color: var(--del); background: rgba(199,78,57,.1); }
-  .d-hunk { color: #9cdcfe; } .d-meta { color: var(--dim); }
-  .var { font: 12.5px/1.5 ui-monospace, Menlo, monospace; }
-  .var details { margin-left: 12px; } .var summary { cursor: pointer; }
-  .var .leaf { margin-left: 26px; } .var .k { color: #9cdcfe; } .var .v { color: #ce9178; word-break: break-all; }
-  .branch { display: block; width: 100%; text-align: left; margin-bottom: 6px; }
-  .branch.cur { border-color: var(--accent2); }
-  #toast { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; max-width: 92vw; display: none; z-index: 30; white-space: pre-wrap; }
-  #toast.err { border-color: var(--err); color: var(--err); }
-  .hidden { display: none !important; }
-</style>
-</head>
-<body>
-<header>
-  <div class="top"><span class="dot" id="dot" title="connection"></span><h1>Couch Remote</h1><button class="link" data-a="token">Token</button></div>
-  <select id="winSel" class="hidden" title="VS Code window"></select>
-  <nav>
-    <button data-tab="debug" class="on">Run &amp; Debug<span class="count hidden" id="dbgCount"></span></button>
-    <button data-tab="scm">Source Control<span class="count hidden" id="scmCount"></span></button>
-  </nav>
-</header>
-
-<main>
-  <div id="tab-debug">
-    <section>
-      <h2>Sessions<span class="sp"></span><button class="link hidden" id="clearEnded" data-a="clearEnded">Clear ended</button></h2>
-      <div id="sessions"></div>
-    </section>
-    <section>
-      <h2>Launch configurations</h2>
-      <div id="configs"></div>
-    </section>
-    <section>
-      <h2>Debug console<span class="sp"></span><button class="link" data-a="clearOut">Clear</button></h2>
-      <select id="outSession"></select>
-      <div style="height:6px"></div>
-      <pre id="output"></pre>
-      <form class="inline" id="evalForm">
-        <input id="evalInput" placeholder="Evaluate expression" autocomplete="off" autocapitalize="off" spellcheck="false">
-        <button class="primary">Eval</button>
-      </form>
-    </section>
-  </div>
-
-  <div id="tab-scm" class="hidden">
-    <div id="scmError" class="empty hidden"></div>
-    <select id="repoSel" class="hidden"></select>
-    <div class="head" id="repoHead"></div>
-    <section>
-      <textarea id="msg" placeholder="Commit message"></textarea>
-      <div class="controls"><button class="primary" data-a="commit">Commit</button></div>
-    </section>
-    <div id="lists"></div>
-  </div>
-</main>
-
-<div id="modal"><div class="box"><div class="bar"><b id="modalTitle"></b><button class="small" data-a="closeModal">Close</button></div><div class="content" id="modalBody"></div></div></div>
-<div id="toast"></div>
-
-<script>
+// Couch Remote web UI. Served by the extension with a Content-Security-Policy that only allows this script.
 'use strict';
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -161,12 +29,13 @@ function initToken() {
   }
   if (!token) askToken();
 }
+/** Returns true when a token was entered. */
 function askToken() {
   const t = prompt('Paste the access token.\nIn VS Code run "Couch Remote: Show Connection URL" and copy a URL; the token follows #token=');
-  if (t) {
-    token = t.trim().replace(/^.*#token=/, '');
-    localStorage.setItem('rc-token', token);
-  }
+  if (!t || !t.trim()) return false;
+  token = t.trim().replace(/^.*#token=/, '');
+  localStorage.setItem('rc-token', token);
+  return true;
 }
 async function rpc(method, params = {}) {
   const r = await fetch('/api/rpc', {
@@ -214,7 +83,8 @@ function connect() {
 async function recover() {
   try {
     const r = await fetch('/api/state', { headers: { Authorization: 'Bearer ' + token } });
-    if (r.status === 401) { setConn('auth'); askToken(); }
+    // Without a new token, wait until "Token" is tapped instead of asking again and again.
+    if (r.status === 401) { setConn('auth'); if (!askToken()) return; }
   } catch { /* server unreachable; retry below */ }
   connect();
 }
@@ -293,8 +163,8 @@ function renderDebug() {
   ended.forEach((s) => ordered.push([s, 0]));
 
   $('#sessions').innerHTML = ordered.length ? ordered.map(([s, depth]) => {
-    const cls = ['card', s.state === 'stopped' ? 'stopped' : '', s.state === 'terminated' ? 'ended' : '', depth ? 'child' : ''].join(' ');
-    let html = `<div class="${cls}" style="${depth > 1 ? `margin-left:${16 * depth}px` : ''}">
+    const cls = ['card', s.state === 'stopped' ? 'stopped' : '', s.state === 'terminated' ? 'ended' : '', depth ? `depth-${Math.min(depth, 4)}` : ''].join(' ');
+    let html = `<div class="${cls}">
       <div class="row"><b class="grow">${esc(s.name)}</b>${sessionLabel(s)}</div>
       <div class="muted">${esc(s.type)}${s.folder ? ' · ' + esc(s.folder) : ''}${s.description ? ' · ' + esc(s.description) : ''}</div>`;
     if (s.state !== 'terminated') {
@@ -311,7 +181,7 @@ function renderDebug() {
       if (paused && s.frames.length) {
         const shown = allFrames.has(s.id) ? s.frames : s.frames.slice(0, 6);
         html += '<ol class="frames">' + shown.map((f, i) =>
-          `<li data-a="frame" data-s="${esc(s.id)}" data-i="${i}">${esc(f.name)} <span class="muted">${esc(f.source || '')}${f.line ? ':' + f.line : ''}</span></li>`).join('') + '</ol>';
+          `<li data-a="frame" data-s="${esc(s.id)}" data-i="${i}">${esc(f.name)} <span class="muted">${esc(f.source || '')}${f.line ? ':' + esc(f.line) : ''}</span></li>`).join('') + '</ol>';
         if (shown.length < s.frames.length) {
           html += `<button class="link" data-a="moreFrames" data-s="${esc(s.id)}">Show all ${s.frames.length} frames</button>`;
         }
@@ -324,7 +194,7 @@ function renderDebug() {
   d.configs.forEach((c, i) => (groups[c.folderName] = groups[c.folderName] || []).push([c, i]));
   const names = Object.keys(groups);
   $('#configs').innerHTML = names.length ? names.map((g) =>
-    (names.length > 1 ? `<div class="muted" style="margin:6px 0 4px">${esc(g)}</div>` : '') +
+    (names.length > 1 ? `<div class="muted group">${esc(g)}</div>` : '') +
     groups[g].map(([c, i]) => `<div class="cfg">
       <div class="grow"><div>${esc(c.name)}</div><div class="muted">${c.compound ? 'compound' : esc(c.type || '') + (c.request ? ' · ' + esc(c.request) : '')}</div></div>
       <button class="small" data-a="start" data-i="${i}" data-nd="1" title="Run without debugging">Run</button>
@@ -427,7 +297,7 @@ async function showVariables(sessionId, frame) {
     const scopes = await rpc('debug.scopes', { sessionId, frameId: frame.id });
     const body = $('#modalBody');
     body.innerHTML = '<div class="var">' + scopes.map((s, i) =>
-      `<details data-s="${esc(sessionId)}" data-ref="${s.ref}" ${!s.expensive && i === 0 ? 'open' : ''}><summary><b>${esc(s.name)}</b></summary><div class="kids"></div></details>`).join('') + '</div>';
+      `<details data-s="${esc(sessionId)}" data-ref="${Number(s.ref) || 0}" ${!s.expensive && i === 0 ? 'open' : ''}><summary><b>${esc(s.name)}</b></summary><div class="kids"></div></details>`).join('') + '</div>';
     body.querySelectorAll('details[open]').forEach(loadVars);
   } catch (e) {
     $('#modalBody').innerHTML = `<div class="empty">${esc(e.message)}</div>`;
@@ -443,7 +313,7 @@ async function loadVars(det) {
     kids.innerHTML = vars.map((v) => {
       const label = `<span class="k">${esc(v.name)}</span>: <span class="v">${esc(v.value)}</span>`;
       return v.ref > 0
-        ? `<details data-s="${esc(det.dataset.s)}" data-ref="${v.ref}"><summary>${label}</summary><div class="kids"></div></details>`
+        ? `<details data-s="${esc(det.dataset.s)}" data-ref="${Number(v.ref) || 0}"><summary>${label}</summary><div class="kids"></div></details>`
         : `<div class="leaf">${label}</div>`;
     }).join('') || '<div class="leaf muted">(empty)</div>';
   } catch (e) {
@@ -457,7 +327,7 @@ async function showBranches() {
   openModal('Branches · ' + r.name, '<div class="empty">Loading…</div>');
   try {
     const res = await rpc('scm.branches', { root: r.root });
-    $('#modalBody').innerHTML = `<form class="inline" id="newBranch" style="margin-bottom:12px"><input id="newBranchName" placeholder="New branch from current HEAD" autocapitalize="off" spellcheck="false"><button class="primary">Create</button></form>` +
+    $('#modalBody').innerHTML = `<form class="inline spaced" id="newBranch"><input id="newBranchName" placeholder="New branch from current HEAD" autocapitalize="off" spellcheck="false"><button class="primary">Create</button></form>` +
       res.local.map((b) => `<button class="branch ${b === res.current ? 'cur' : ''}" data-a="checkout" data-ref="${esc(b)}">${b === res.current ? '● ' : ''}${esc(b)}</button>`).join('');
     $('#newBranch').onsubmit = async (e) => {
       e.preventDefault();
@@ -581,6 +451,3 @@ const hashTab = safeDecode(location.hash).match(/tab=(debug|scm)/);
 initToken();
 switchTab(hashTab ? hashTab[1] : localStorage.getItem('rc-tab') || 'debug');
 connect();
-</script>
-</body>
-</html>
